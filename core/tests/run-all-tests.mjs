@@ -18,8 +18,9 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import vm from "node:vm";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { pythonExecutable } from "../platform.mjs";
 import { clamp, lerp, spring, createRng, noise2D, Easing } from "../runtime/motion.js";
 import { launchHeadlessBrowser } from "../render/browser.mjs";
 import { runReadcheck } from "../render/readcheck.mjs";
@@ -191,8 +192,11 @@ async function testAudioPipeline() {
   console.log("\n[5/8] Procedural Foley, Offline TTS & -14 LUFS Audio Mixer Checks");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-audio-test-"));
   try {
+    execFileSync(pythonExecutable, ["-m", "unittest", "core.tests.test_tts_align"], {
+      cwd: REPO_ROOT, stdio: "pipe",
+    });
     const sfxWav = path.join(tmp, "stamp.wav");
-    execFileSync("python3", [path.join(REPO_ROOT, "core/audio/synth_audio.py"), "--sfx", "stamp", "--out", sfxWav], {
+    execFileSync(pythonExecutable, [path.join(REPO_ROOT, "core/audio/synth_audio.py"), "--sfx", "stamp", "--out", sfxWav], {
       stdio: "pipe",
     });
     assert.ok(fs.statSync(sfxWav).size > 4000);
@@ -200,7 +204,7 @@ async function testAudioPipeline() {
     const voWav = path.join(tmp, "vo.wav");
     const srtPath = path.join(tmp, "vo.srt");
     execFileSync(
-      "python3",
+      pythonExecutable,
       [
         path.join(REPO_ROOT, "core/audio/tts_align.py"),
         "--offline",
@@ -215,9 +219,21 @@ async function testAudioPipeline() {
     );
     assert.ok(fs.existsSync(srtPath) && fs.statSync(voWav).size > 4000);
 
+    // Check both Vietnamese presets and UTF-8 subtitles without calling a speech service.
+    for (const [lang, voice] of [["vi", "vi-VN-NamMinhNeural"], ["vi-female", "vi-VN-HoaiMyNeural"]]) {
+      const json = path.join(tmp, `${lang}.json`);
+      const text = "Tin nhắn vượt đại dương";
+      execFileSync(pythonExecutable, [
+        path.join(REPO_ROOT, "core/audio/tts_align.py"), "--offline", "--lang", lang, "--text", text,
+        "--out-wav", path.join(tmp, `${lang}.wav`), "--out-json", json, "--out-srt", path.join(tmp, `${lang}.srt`),
+      ]);
+      assert.equal(JSON.parse(fs.readFileSync(json, "utf8")).voice, voice);
+      assert.ok(fs.readFileSync(path.join(tmp, `${lang}.srt`), "utf8").includes(text));
+    }
+
     const mixWav = path.join(tmp, "mix.wav");
     execFileSync(
-      "python3",
+      pythonExecutable,
       [
         path.join(REPO_ROOT, "core/audio/mix_master.py"),
         "--duration",
@@ -245,7 +261,8 @@ async function testAllStylesReadcheck(styles) {
   const browser = await launchHeadlessBrowser();
   const failures = [];
   try {
-    const batchSize = 4;
+    // A single full-resolution 3D scene can occupy close to 2 GiB in Chrome.
+    const batchSize = Math.min(4, Math.max(1, Math.floor(os.freemem() / (2 * 1024 ** 3))));
     for (let i = 0; i < styles.length; i += batchSize) {
       const batch = styles.slice(i, i + batchSize);
       const results = await Promise.all(
@@ -391,7 +408,10 @@ async function testRepoCliAndTrailer() {
 
   const { inspectLocalRepository, encodePayloadBase64Url } = await import("../repo-ingest.mjs");
   const payload = inspectLocalRepository(REPO_ROOT);
-  assert.equal(payload.fullName, "doorlessai/explainer-video");
+  // A fork takes its owner from origin. An archive has only the package metadata.
+  const origin = spawnSync("git", ["-C", REPO_ROOT, "remote", "get-url", "origin"], { encoding: "utf8" });
+  const owner = origin.stdout?.trim().match(/^(?:https?:\/\/(?:www\.)?github\.com\/|git@github\.com:)([\w.-]+)\//i)?.[1];
+  assert.equal(payload.fullName, `${owner || "doorlessai"}/explainer-video`);
   const encoded = encodePayloadBase64Url({
     ...payload,
     fullName: "vercel/ai",
@@ -406,9 +426,20 @@ async function testRepoCliAndTrailer() {
   const trailerQa = await runReadcheck({ target: path.join(REPO_ROOT, "core/trailer/index.html"), aspects: ["16:9", "9:16"], samples: 6 });
   assert.ok(trailerQa.passed, "Standalone trailer/index.html must pass dual-aspect readcheck");
 
-  const abs16 = path.join(REPO_ROOT, "out/showcase/launch-trailer-16x9.mp4");
-  assert.ok(fs.existsSync(abs16) && fs.statSync(abs16).size > 500_000, "Expected rendered trailer MP4: out/showcase/launch-trailer-16x9.mp4");
-  pass("npx repo-to-video CLI, custom payload QA, and 16:9 master sizzle trailer verified");
+  // A clean checkout contains the published trailer. The local master is a separate, optional render.
+  const published = path.join(REPO_ROOT, "docs/trailer/launch-trailer-16x9.mp4");
+  const localMaster = path.join(REPO_ROOT, "out/showcase/launch-trailer-16x9.mp4");
+  const trailers = [published];
+  if (fs.existsSync(localMaster)) trailers.push(localMaster);
+  for (const file of trailers) {
+    assert.ok(fs.statSync(file).size > 500_000, `Missing or incomplete trailer: ${file}`);
+    const info = JSON.parse(execFileSync("ffprobe", [
+      "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", file,
+    ], { encoding: "utf-8" }));
+    const stream = info.streams[0];
+    assert.ok(stream?.height > 0 && stream.width * 9 === stream.height * 16, `Expected 16:9 trailer: ${file}`);
+  }
+  pass("npx repo-to-video CLI, custom payload QA, and 16:9 trailer assets verified");
 }
 
 async function main() {
