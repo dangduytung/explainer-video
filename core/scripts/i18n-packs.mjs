@@ -798,47 +798,47 @@ const SPONSOR_PACKS = {
   en: {
     sponsorHeading: "Sponsors",
     sponsorSupportCta: "Support this project ↗",
-    sponsorRenoiseHtml: `<p>Renoise AI is an all-in-one AI video and image creation platform for marketers, advertisers, and content creators. Tell the Agent what you need in plain language—it writes prompts, breaks your idea into shots, and generates videos in batches, keeping the same character or product consistent across shots.</p><p>Create directly on the web or in the iOS and Android apps, or connect Renoise to Claude or ChatGPT (Codex) via MCP. Generate assets, edit, and polish your video right in the conversation—no editing software required—and get a finished video ready to publish. <a href="${RENOISE_EXPLAINER_URL_HTML}">Visit Renoise</a> to explore its models and creative tools.</p>`,
+    sponsorRenoiseHtml: `<p>Realistic footage, AI presenters or product ads? Drop in a reference or idea: top AI video models, one subscription, consistent characters.</p><p>Cutting Room auto-edits captions and sound in minutes on Web, mobile, or Claude Code / Codex via MCP — with 1080p video from $0.033/s.</p><p>🔥 <strong>Advanced annual 79% off for a limited time — under $1.40/day, unlimited popular models for new members.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Unlock Unlimited + 79% Off&nbsp;→</a></p>`,
   },
   "zh-CN": {
     sponsorHeading: "项目赞助",
     sponsorSupportCta: "支持本项目 ↗",
-    sponsorRenoiseHtml: `<p>Renoise AI 是面向营销广告和自媒体创作者的一站式 AI 视频与图片创作平台。用大白话跟 Agent 说需求，它替你写提示词、拆分镜、批量出片，同一个角色或产品换了镜头也不走样。</p><p>网页和 iOS、安卓 App 都能直接创作，也能通过 MCP 接进 Claude、ChatGPT（Codex），在对话里生成素材和剪辑包装，无需剪辑软件，获得可发布的成片。<a href="${RENOISE_EXPLAINER_URL_HTML}">前往 Renoise 官网</a>探索模型与创作工具。</p>`,
+    sponsorRenoiseHtml: `<p>想要真人实拍感画面、数字人口播或带货短片？把参考视频或需求丢给 Renoise AI，一个订阅调遍全球顶流视频大模型，超长单镜一次生成，角色全程一致。</p><p>Cutting Room 自动剪气口、配字幕音效，几小时的活几分钟搞定；网页、App 及 Claude Code、Codex（MCP）都能直接做，1080p 视频低至 ¥0.22/秒。</p><p>🔥 <strong>Advanced 年付首年限时 2.1 折，每天不到 ¥10，新会员热门模型不限量生成。</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">解锁无限生成 + 2.1 折&nbsp;→</a></p>`,
   },
   ja: {
     sponsorHeading: "スポンサー",
     sponsorSupportCta: "このプロジェクトを支援する ↗",
-    sponsorRenoiseHtml: `<p>Renoise AI は、マーケティング・広告担当者やコンテンツクリエイター向けの、AI 動画・画像制作を一つにまとめたプラットフォームです。普段の言葉でエージェントに依頼するだけで、プロンプト作成、カット割り、動画の一括生成まで対応。カットが変わっても、同じキャラクターや商品の一貫性を保てます。</p><p>Web や iOS・Android アプリで直接制作できるほか、MCP 経由で Claude や ChatGPT（Codex）にも接続できます。会話の中で素材生成から編集・仕上げまで行えるため、編集ソフトを使わずに、そのまま公開できる動画が完成します。 <a href="${RENOISE_EXPLAINER_URL_HTML}">Renoise 公式サイト</a>でモデルと制作ツールをご覧ください。</p>`,
+    sponsorRenoiseHtml: `<p>実写風映像、AIプレゼンター、商品広告が必要ですか？参考動画やアイデアを Renoise AI に入れるだけで、世界の主要動画AIモデルを1つの契約で利用でき、長尺ワンカットも一貫したキャラクターで生成できます。</p><p>Cutting Room が無音カット・字幕・効果音を数分で自動編集。Web・アプリ・Claude Code / Codex（MCP）に対応し、1080p 動画は秒単価 $0.033〜。</p><p>🔥 <strong>Advanced 年間プランが期間限定 79% OFF — 1日 $1.40 未満、新規会員は人気モデルが無制限生成。</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">無制限生成 + 79% OFF を解除&nbsp;→</a></p>`,
   },
   ko: {
     sponsorHeading: "스폰서",
     sponsorSupportCta: "이 프로젝트 후원하기 ↗",
-    sponsorRenoiseHtml: `<p>Renoise AI는 마케팅·광고 담당자와 콘텐츠 크리에이터를 위한 올인원 AI 영상·이미지 제작 플랫폼입니다. 일상적인 말로 에이전트에게 원하는 것을 설명하면 프롬프트 작성, 장면 구성, 영상 일괄 생성까지 맡길 수 있습니다. 장면이 바뀌어도 같은 캐릭터나 제품의 일관성을 유지합니다.</p><p>웹과 iOS·Android 앱에서 바로 제작할 수 있으며, MCP를 통해 Claude나 ChatGPT(Codex)에도 연결할 수 있습니다. 대화 안에서 소재 생성부터 편집과 마무리까지 진행해, 별도의 편집 소프트웨어 없이 바로 게시할 수 있는 완성 영상을 얻을 수 있습니다. <a href="${RENOISE_EXPLAINER_URL_HTML}">Renoise 공식 사이트</a>에서 모델과 제작 도구를 살펴보세요.</p>`,
+    sponsorRenoiseHtml: `<p>실사 영상, AI 아바타 토킹 영상이나 제품 광고가 필요하신가요? 참고 영상이나 아이디어를 Renoise AI에 넣으면 하나의 구독으로 글로벌 최상위 AI 영상 모델을 호출하고, 롱테이크 원샷과 일관된 캐릭터를 생성합니다.</p><p>Cutting Room이 호흡 컷 편집, 자막과 효과음을 몇 분 만에 자동 완성합니다. 웹·모바일 및 Claude Code / Codex(MCP)를 지원하며 1080p 영상은 초당 $0.033부터 시작합니다.</p><p>🔥 <strong>Advanced 연간 플랜 기간 한정 79% 할인 — 하루 $1.40 미만, 신규 회원 인기 모델 무제한 생성.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">무제한 생성 + 79% 할인 받기&nbsp;→</a></p>`,
   },
   fr: {
     sponsorHeading: "Sponsors",
     sponsorSupportCta: "Soutenir ce projet ↗",
-    sponsorRenoiseHtml: `<p>Renoise AI est une plateforme tout-en-un de création de vidéos et d’images par IA, pensée pour le marketing, la publicité et les créateurs de contenu. Décrivez simplement votre besoin à l’agent : il rédige les prompts, découpe votre idée en plans et génère des vidéos par lots, tout en préservant la cohérence d’un même personnage ou produit d’un plan à l’autre.</p><p>Créez directement sur le web ou dans les applications iOS et Android, ou connectez Renoise à Claude ou ChatGPT (Codex) via MCP. Générez vos contenus, montez et finalisez vos vidéos dans la conversation, sans logiciel de montage, pour obtenir un résultat prêt à publier. <a href="${RENOISE_EXPLAINER_URL_HTML}">Découvrez Renoise</a> pour explorer ses modèles et ses outils créatifs.</p>`,
+    sponsorRenoiseHtml: `<p>Plans réalistes, présentateurs IA ou pubs produit ? Déposez une référence ou une idée dans Renoise AI : les meilleurs modèles vidéo IA dans un seul abonnement, avec des personnages cohérents.</p><p>Cutting Room monte automatiquement les sous-titres et le son en quelques minutes sur le web, mobile ou Claude Code / Codex via MCP — vidéo 1080p dès 0,033 $/s.</p><p>🔥 <strong>Forfait annuel Advanced à -79 % pour une durée limitée — moins de 1,40 $/jour, modèles populaires en illimité pour les nouveaux membres.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Débloquer l’illimité + -79 %&nbsp;→</a></p>`,
   },
   "pt-BR": {
     sponsorHeading: "Patrocinadores",
     sponsorSupportCta: "Apoie este projeto ↗",
-    sponsorRenoiseHtml: `<p>O Renoise AI é uma plataforma completa de criação de vídeos e imagens com IA para profissionais de marketing, publicidade e criadores de conteúdo. Explique ao agente o que você precisa em linguagem natural: ele escreve os prompts, divide sua ideia em cenas e gera vídeos em lote, mantendo o mesmo personagem ou produto consistente entre as tomadas.</p><p>Crie diretamente pela web ou pelos apps para iOS e Android, ou conecte o Renoise ao Claude ou ao ChatGPT (Codex) via MCP. Gere materiais, edite e finalize seus vídeos na própria conversa, sem precisar de um software de edição, e obtenha um vídeo pronto para publicar. <a href="${RENOISE_EXPLAINER_URL_HTML}">Explore o Renoise</a> para conhecer os modelos e as ferramentas de criação.</p>`,
+    sponsorRenoiseHtml: `<p>Cenas realistas, apresentadores de IA ou anúncios de produtos? Envie uma referência ou ideia ao Renoise AI: os melhores modelos de vídeo IA em uma única assinatura, com personagens consistentes.</p><p>O Cutting Room edita legendas e som automaticamente em minutos na web, no celular ou no Claude Code / Codex via MCP — vídeo 1080p a partir de US$ 0,033/s.</p><p>🔥 <strong>Plano anual Advanced com 79% OFF por tempo limitado — menos de US$ 1,40/dia e modelos populares ilimitados para novos membros.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Liberar Ilimitado + 79% OFF&nbsp;→</a></p>`,
   },
   tr: {
     sponsorHeading: "Sponsorlar",
     sponsorSupportCta: "Bu projeyi destekleyin ↗",
-    sponsorRenoiseHtml: `<p>Renoise AI, pazarlama ve reklam profesyonelleri ile içerik üreticileri için hepsi bir arada bir yapay zekâ video ve görsel üretim platformudur. İhtiyacınızı ajana günlük dille anlatın: istemleri yazar, fikrinizi çekimlere böler ve videoları toplu olarak üretirken aynı karakterin veya ürünün farklı çekimlerde tutarlı görünmesini sağlar.</p><p>Web’de veya iOS ve Android uygulamalarında doğrudan üretim yapabilir ya da Renoise’ı MCP üzerinden Claude veya ChatGPT’ye (Codex) bağlayabilirsiniz. Sohbet içinde görsel ve video materyalleri oluşturun, kurgulayın ve son dokunuşları yapın; düzenleme yazılımına ihtiyaç duymadan yayına hazır bir video elde edin. <a href="${RENOISE_EXPLAINER_URL_HTML}">Renoise’ı keşfedin</a> ve modellerini, yaratıcı araçlarını inceleyin.</p>`,
+    sponsorRenoiseHtml: `<p>Gerçekçi görüntüler, yapay zekâ sunucular veya ürün reklamları mı lazım? Bir referans ya da fikir bırakın: en iyi yapay zekâ video modelleri tek abonelikte, tutarlı karakterlerle Renoise AI’da.</p><p>Cutting Room altyazı ve sesi web, mobil veya MCP ile Claude Code / Codex üzerinde dakikalar içinde otomatik kurgular — 1080p video saniyesi 0,033 $’dan başlar.</p><p>🔥 <strong>Advanced yıllık planda sınırlı süre %79 indirim — günde 1,40 $’ın altında, yeni üyelere popüler modellerde sınırsız üretim.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Sınırsız Üretim + %79 İndirimi Aç&nbsp;→</a></p>`,
   },
   id: {
     sponsorHeading: "Sponsor",
     sponsorSupportCta: "Dukung proyek ini ↗",
-    sponsorRenoiseHtml: `<p>Renoise AI adalah platform lengkap untuk pembuatan video dan gambar AI bagi pemasar, pengiklan, dan kreator konten. Cukup jelaskan kebutuhan Anda kepada agen dengan bahasa sehari-hari: agen akan menulis prompt, membagi ide menjadi adegan, dan membuat video secara massal sambil menjaga konsistensi karakter atau produk yang sama di setiap shot.</p><p>Berkreasilah langsung lewat web atau aplikasi iOS dan Android, atau hubungkan Renoise ke Claude atau ChatGPT (Codex) melalui MCP. Buat aset, edit, dan sempurnakan video langsung di percakapan, tanpa perangkat lunak pengeditan, hingga siap dipublikasikan. <a href="${RENOISE_EXPLAINER_URL_HTML}">Jelajahi Renoise</a> untuk mengenal model dan alat kreatifnya.</p>`,
+    sponsorRenoiseHtml: `<p>Rekaman realistis, presenter AI, atau iklan produk? Masukkan referensi atau ide ke Renoise AI: model video AI papan atas dalam satu langganan dengan karakter yang konsisten.</p><p>Cutting Room mengedit takarir dan suara secara otomatis dalam hitungan menit di Web, seluler, atau Claude Code / Codex via MCP — video 1080p mulai $0,033/detik.</p><p>🔥 <strong>Paket tahunan Advanced diskon 79% untuk waktu terbatas — di bawah $1,40/hari, model populer tanpa batas untuk anggota baru.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Buka Unlimited + Diskon 79%&nbsp;→</a></p>`,
   },
   es: {
     sponsorHeading: "Patrocinadores",
     sponsorSupportCta: "Apoya este proyecto ↗",
-    sponsorRenoiseHtml: `<p>Renoise AI es una plataforma todo en uno para crear videos e imágenes con IA, pensada para marketers, anunciantes y creadores de contenido. Dile al agente lo que necesitas en lenguaje sencillo: escribe los prompts, divide tu idea en tomas y genera videos en lote, manteniendo el mismo personaje o producto consistente en todas las tomas.</p><p>Crea directamente en la web o en las apps de iOS y Android, o conecta Renoise a Claude o ChatGPT (Codex) por MCP. Genera recursos, edita y pule tu video en la misma conversación, sin programas de edición, y obtén un video terminado listo para publicar. <a href="${RENOISE_EXPLAINER_URL_HTML}">Visita Renoise</a> para explorar sus modelos y herramientas creativas.</p>`,
+    sponsorRenoiseHtml: `<p>¿Metraje realista, presentadores con IA o anuncios de producto? Sube una referencia o idea a Renoise AI: los mejores modelos de video con IA en una sola suscripción y personajes consistentes.</p><p>Cutting Room edita subtítulos y sonido automáticamente en minutos en web, móvil o Claude Code / Codex vía MCP — video 1080p desde $0.033/s.</p><p>🔥 <strong>Plan anual Advanced con 79% de descuento por tiempo limitado — menos de $1.40/día y modelos populares ilimitados para nuevos miembros.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Desbloquear Ilimitado + 79% DTO&nbsp;→</a></p>`,
   },
 };
 
