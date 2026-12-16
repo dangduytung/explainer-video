@@ -54,6 +54,40 @@ Real-time screen recording drops frames whenever CPU/GPU load spikes and drifts 
 
 ---
 
+## Windows setup
+
+Install Node.js 20 or newer, Chrome, Python 3 and FFmpeg with `ffprobe`. Run these commands in PowerShell from the repository root.
+
+```powershell
+npm.cmd ci
+python -m pip install numpy scipy pillow edge-tts gTTS
+npm.cmd run serve
+```
+
+Open [the local gallery](http://127.0.0.1:4173/docs/index.html). The renderer uses `python` on Windows and `python3` elsewhere. Set `PYTHON` to a specific interpreter path to override the default.
+
+### Vietnamese text and narration
+
+Set `lang` on `ExplainerStage` or use `--lang` with `core/audio/tts_align.py`. Vietnamese scenes load the bundled [Be Vietnam Pro](https://github.com/google/fonts/tree/main/ofl/bevietnampro) fonts before drawing. When adapting a template, remove hardcoded font overrides or set its Canvas text family to `stage.fontFamily`. Keep the OFL license with the fonts.
+
+For local narration, use `lang: "vi-local"` with `voice: "Hải Đăng"` or `voice: "Quỳnh Anh"` and a Vietnamese `narration` string. The optional [VieNeu](https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo) worker runs in a separate Python environment. On a fresh checkout, use Python 3.12 for the following setup. The last command downloads the CPU model once and lists the available voices.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r core/audio/requirements-vieneu.txt
+.\.venv\Scripts\python.exe -X utf8 core/audio/vieneu_local.py --setup
+```
+
+After setup, `vi-local` reads the model from `.venv/voice-cache` offline. Generated SRT timings are estimates. For scene-accurate captions, use the actual start and end times of the recorded clips.
+
+```powershell
+python core/audio/tts_align.py --lang vi-local --voice "Quỳnh Anh" --text "Tin nhắn vượt đại dương thế nào?" --out-wav out/voice.wav --out-srt out/voice.srt
+```
+
+The `vi` and `vi-female` presets use Microsoft Edge TTS with Nam Minh and Hoài My respectively. If Edge TTS fails on Windows, the offline timing track contains silence. Choose `vi-gtts` without `--voice` to send the narration to Google and get approximate phrase timings. Only this preset requires the optional `gTTS` package.
+
+See [Vietnamese projects](../projects/README.md) for the two complete examples with per-scene narration and subtitles.
+
 ## Core CLI Commands
 
 ```bash
