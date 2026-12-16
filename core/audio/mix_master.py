@@ -152,6 +152,7 @@ def main():
     p.add_argument("--bgm-gain", type=float, default=0.28)
     p.add_argument("--events-json", default=None, help="JSON file or inline JSON array of [{t, sfx, gain, pan}]")
     p.add_argument("--voice", default=None, help="Optional voiceover WAV/MP3 path")
+    p.add_argument("--voice-offset", type=float, default=0.25, help="Lead-in before narration, in seconds")
     p.add_argument("--out", required=True, help="Output -14 LUFS stereo WAV path")
     args = p.parse_args()
 
@@ -171,6 +172,7 @@ def main():
         bgm_gain=args.bgm_gain,
         events=events,
         voice_path=args.voice,
+        voice_offset=max(0, args.voice_offset),
     )
     print(json.dumps(res))
 

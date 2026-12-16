@@ -6,30 +6,37 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pythonExecutable } from "../core/platform.mjs";
 import { shore } from "./002-bien-va-mua/shore.mjs";
+import { atlantic } from "./001-tin-nhan-vuot-dai-duong/atlantic.mjs";
+import { studioTakes } from "./voice-studio.mjs";
 
 const projects = new Map([
   ["001", "001-tin-nhan-vuot-dai-duong"],
   ["002", "002-bien-va-mua"],
 ]);
 
-const [id, preset = "hai-dang", ...extra] = process.argv.slice(2);
+const [id, requested, ...extra] = process.argv.slice(2);
 const project = projects.get(id);
+const preset = requested ?? (id === "001" ? "voice-studio" : "hai-dang");
+const studio = preset === "voice-studio";
 const female = preset === "quynh-anh";
-if (!project || extra.length || (preset !== "hai-dang" && !(id === "001" && female))) {
-  console.error("Usage: node projects/audio.mjs 001 [hai-dang|quynh-anh]  or  node projects/audio.mjs 002");
+if (!project || extra.length || (preset !== "hai-dang" && !(id === "001" && (female || studio)))) {
+  console.error(
+    "Usage: node projects/audio.mjs 001 [voice-studio|hai-dang|quynh-anh]  or  node projects/audio.mjs 002",
+  );
   process.exit(1);
 }
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const python = path.join(root, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-if (!fs.existsSync(python)) throw new Error("Set up VieNeu first. See docs/ARCHITECTURE.md.");
+if (!studio && !fs.existsSync(python)) throw new Error("Set up VieNeu first. See docs/ARCHITECTURE.md.");
 
 const { default: plan } = await import(`./${project}/timeline.mjs`);
 const { mix, stage } = plan;
 const { duration } = stage;
 const voice = female ? "Quỳnh Anh" : stage.voice;
-const cues = plan.cues.map((cue) => ({ ...cue, tempo: female ? cue.quynhAnhTempo : cue.tempo }));
-const output = path.join(root, "out", project, preset);
+const cues = plan.cues.map((cue) => ({ ...cue, tempo: (female ? cue.quynhAnhTempo : cue.tempo) ?? 1 }));
+const output = path.join(root, "out", project, id === "001" ? "facebook-youtube/nhip-moi" : "", preset);
+const voiceOffset = studio ? 0.08 : 0.25;
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-speech-"));
 const clip = (name) => path.join(temp, name);
 
@@ -38,16 +45,35 @@ function ffmpeg(args, input) {
 }
 
 try {
-  execFileSync(python, ["-X", "utf8", path.join(root, "projects/narrate.py"), temp], {
-    input: JSON.stringify({ cues, voice, temperature: mix.temperature }),
-    stdio: ["pipe", "inherit", "inherit"],
-  });
+  if (studio) {
+    // A cut or a pause can move without having to record the voice again.
+    const cache = path.join(root, "out", project, "wifi", preset, "takes");
+    const takes = await studioTakes(cues, mix.studioSpeed, cache);
+    for (const [i, take] of takes.entries()) {
+      const available = cues[i].end - cues[i].start - voiceOffset - cues[i].leadIn;
+      if (take.duration > available) {
+        throw new Error(
+          `Scene ${i + 1} needs ${take.duration.toFixed(2)}s of voice but has ${available.toFixed(2)}s. Extend its duration or adjust the pause.`,
+        );
+      }
+      fs.copyFileSync(take.file, clip(`${i + 1}.wav`));
+    }
+  }
+  execFileSync(
+    studio ? pythonExecutable : python,
+    ["-X", "utf8", path.join(root, "projects/narrate.py"), temp],
+    {
+      input: JSON.stringify({ cues, voice, temperature: mix.temperature, captionsOnly: studio }),
+      stdio: ["pipe", "inherit", "inherit"],
+    },
+  );
 
   // Pad each phrase to its own cut so that pauses never shift the next scene.
-  const filters = cues.map(
-    ({ start, end, tempo }, i) =>
-      `[${i}:a]highpass=f=70,atempo=${tempo},apad,atrim=duration=${(end - start).toFixed(6)},asetpts=PTS-STARTPTS[a${i}]`,
-  );
+  const filters = cues.map(({ start, end, tempo, leadIn }, i) => {
+    const delay = leadIn ? `adelay=${Math.round(leadIn * 1000)}:all=1,` : "";
+    const voiceFilter = studio ? "volume=-4dB" : "atempo=" + tempo;
+    return `[${i}:a]highpass=f=70,${voiceFilter},${delay}apad,atrim=duration=${(end - start).toFixed(6)},asetpts=PTS-STARTPTS[a${i}]`;
+  });
   const compressor = mix.compress
     ? ",acompressor=threshold=0.18:ratio=2:attack=10:release=100:makeup=1.12"
     : "";
@@ -65,8 +91,9 @@ try {
     speech,
   ]);
 
-  if (mix.shore) {
+  if (mix.shore || mix.atlantic) {
     const ambience = clip("ambience.wav");
+    const ambientEnd = duration - (mix.shore ? 0.74 : voiceOffset);
     ffmpeg(
       [
         "-i",
@@ -77,11 +104,11 @@ try {
         "-i",
         "pipe:0",
         "-filter_complex",
-        `[0:a][1:a]amix=inputs=2:normalize=0,atrim=end=${duration - 0.74}`,
+        `[0:a][1:a]amix=inputs=2:normalize=0,atrim=end=${ambientEnd}`,
         ...stereo,
         ambience,
       ],
-      shore(duration),
+      mix.shore ? shore(duration) : atlantic(stage, voiceOffset),
     );
     speech = ambience;
   }
@@ -98,6 +125,8 @@ try {
       String(mix.gain),
       "--voice",
       speech,
+      "--voice-offset",
+      String(voiceOffset),
       "--events-json",
       JSON.stringify(stage.events),
       "--out",

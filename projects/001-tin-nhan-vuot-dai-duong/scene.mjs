@@ -2,9 +2,14 @@ import * as THREE from "three";
 import { ExplainerStage } from "/core/runtime/stage.js";
 import { TAU, clamp, createRng, noise2D, smoothstep } from "/core/runtime/motion.js";
 
-import plan from "./timeline.mjs";
+import plan, { shotsByName } from "./timeline.mjs";
+import { makeDevices } from "./devices.mjs";
+import { makeFiber } from "./fiber.mjs";
+import { makeHarbour } from "./harbour.mjs";
+import { makeDistrict } from "./district.mjs";
 
 const { captions } = plan.stage;
+const cover = new URLSearchParams(location.search).get("cover") === "1";
 const st = new ExplainerStage({ ...plan.stage, title: document.title, bg: "#142235" });
 
 // Natural Earth 1:50m Land (public domain), simplified and quantized.
@@ -358,24 +363,17 @@ const routes = [
       );
   return { path, bundle, track, head, tail, shadow };
 });
-function updateRoutes(act, u) {
-  const arrivalTime = act === 0 ? 0.905 : act === 1 ? 0.72 : 0.71;
+function updateRoutes(u) {
+  const arrivalTime = 0.78;
   const ring = smoothstep(arrivalTime - 0.056, arrivalTime + 0.094, u);
   arrival.scale.setScalar(1 + ring * 1.4);
   arrival.material.opacity = Math.sin(Math.PI * ring) * 0.87;
   hubs.forEach((h, i) => {
-    h.visible = act !== 4 && (i < 2 || act === 5);
     h.scale.setScalar(i < 2 ? 1 : 0.001 + smoothstep(0.018 * i, 0.018 * i + 0.18, u));
   });
   routes.forEach(({ path, bundle, track, head, tail, shadow }, i) => {
-    bundle.visible = act !== 4 && (!i || act === 5);
-    if (!bundle.visible) return;
-    const growth = i
-      ? smoothstep(i * 0.029, 0.39 + i * 0.029, u)
-      : act === 1
-        ? smoothstep(-0.08, arrivalTime, u)
-        : 1;
-    const p = i || act === 1 ? growth : smoothstep(act === 0 ? -0.22 : -0.05, arrivalTime, u);
+    const growth = i ? smoothstep(i * 0.029, 0.39 + i * 0.029, u) : smoothstep(-0.08, arrivalTime, u);
+    const p = growth;
     const section = 8 * 6;
     track.geometry.setDrawRange(0, Math.round(96 * growth) * section);
     if (shadow) shadow.geometry.setDrawRange(0, Math.round(96 * growth) * section);
@@ -396,7 +394,7 @@ const jacket = group(cable),
   armor = group(cable),
   sleeve = group(cable);
 const graphite = paint(0x354659, 0.54, 0.38);
-barrel(jacket, white, 0, 11, 1.01);
+barrel(jacket, white, 0, 21, 1.01);
 collar(jacket, white, 0, 0.993, 0.022);
 barrel(jacket, enamel, 0.035, 0.066, 1.016);
 barrel(jacket, enamel, 0.18, 0.36, 1.015);
@@ -410,8 +408,8 @@ for (const [a, w] of [
   [0.12, 0.078],
   [0.228, 0.019],
 ]) {
-  const stripe = new THREE.CylinderGeometry(1.014, 1.014, 10, 6, 1, true, a, w);
-  solid(jacket, stripe, enamel, 5.45).rotation.z = Math.PI / 2;
+  const stripe = new THREE.CylinderGeometry(1.014, 1.014, 20, 6, 1, true, a, w);
+  solid(jacket, stripe, enamel, 10.45).rotation.z = Math.PI / 2;
 }
 barrel(armor, rubber, 0, 5, 0.847);
 collar(armor, graphite, 0, 0.816, 0.025);
@@ -469,7 +467,8 @@ const fibers = filaments.map((color, i) => {
   if (i !== 1 && i !== 8) return { path };
   const pulse = tube(cable, ink(0xfff7c9), path, r + 0.004, 96, 12);
   const head = bead(cable, signal, r * 1.44);
-  glint(head, 0xffb740, 0.57);
+  glint(head, 0xffb740, 0.57).material.depthTest = false;
+  if (i === 1) glint(head, 0xffdd8c, 0.324).material.depthTest = false;
   return { path, pulse, head };
 });
 function openCable(u, p) {
@@ -486,7 +485,10 @@ function openCable(u, p) {
   cable.position.set(p ? 0.08 : 0.46 + 0.29 * turn, 0, 0);
   fibers.forEach(({ path, pulse, head }, i) => {
     if (!pulse) return;
-    const f = 1 - ((u * 2.7 + (i === 1 ? 0.51 : 0.39)) % 1);
+    const f =
+      i === 1 && u >= 0.64
+        ? 0.041 + (0.9258 * (1 - smoothstep(0.5, 1, u))) / (1 - smoothstep(0.5, 1, 0.64))
+        : 1 - ((u * 2.38 + (i === 1 ? 0.51 : 0.39)) % 1);
     const seg = Math.round(f * 96);
     pulse.geometry.setDrawRange(seg * 72, Math.min(5, 96 - seg) * 72);
     head.position.copy(path.getPointAt(f));
@@ -660,11 +662,10 @@ const spark = bead(repeater, signal, 0.045);
 glint(spark, 0xffb448, 0.54);
 const streak = tube(repeater, ink(0xffcb76), through, 0.018, 240);
 function amplify(u) {
-  // Slow the traversal over the exposed coil. Both centre crossings
-  // stay locked to the chimes at 12.7 and 14.7 seconds.
-  const offset = ((u * 2 + 0.15) % 1) - 0.5;
+  // Follow a single pulse. Its centre crossing triggers the chime.
+  const offset = u < 0.62 ? (u - 0.62) / 1.24 : (u - 0.62) / 0.76;
   const progress = 0.5 + offset * (0.31 + 0.69 * (2 * offset) ** 2);
-  const power = 0.47 + 0.53 * smoothstep(0.48, 0.52, progress);
+  const power = 0.49 + 1.14 * smoothstep(0.48, 0.52, progress);
   spark.position.copy(through.getPointAt(progress));
   spark.scale.setScalar(0.064 * power);
   const segment = Math.round(progress * 240);
@@ -673,7 +674,7 @@ function amplify(u) {
   streak.material.color.setRGB(power, power * 0.68, power * 0.25);
   const flash = Math.exp(-(((progress - 0.504) * 27) ** 2));
   lamp.emissiveIntensity = 0.55 + flash * 2.2;
-  underLight.intensity = 0.095 + flash * 0.51;
+  underLight.intensity = 0.095 + flash * 1.48;
 }
 const underLight = add(repeater, new THREE.PointLight(0xffab57, 0.1, 1.18), 0, 0.15, 0.63);
 add(repeater, new THREE.PointLight(0x81d5ff, 0.41, 2.25), -0.74, 0.3, 1.05);
@@ -697,185 +698,6 @@ const silt = add(
 );
 const waterFog = new THREE.FogExp2(0x123649, 0.075);
 
-// The array is drawn as a tiled photovoltaic laminate with thin bus bars.
-const cells = texture(768, 384, (g, w, h) => {
-  g.fillStyle = "#9fafc0";
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 12; i++)
-    for (let j = 0; j < 6; j++) {
-      const x = 64 * i,
-        y = 64 * j;
-      g.fillStyle = ["#133568", "#173d79", "#193b6c", "#214582"][Math.floor(rng() * 4)];
-      g.beginPath();
-      g.roundRect(x + 1, y + 1, 62, 62, 6);
-      g.fill();
-      g.fillStyle = "#4c6f9d";
-      for (let k = 0; k < 13; k++) g.fillRect(x + 4 + k * 4.5, y + 3, 1, 58);
-      g.fillStyle = "#c9b898";
-      g.fillRect(x + 1, y + 31, 62, 1.8);
-    }
-});
-cells.anisotropy = 4;
-const photovoltaic = paint(0xffffff, 0.32, 0.29, { map: cells });
-const foilGeo = new THREE.BoxGeometry(1.17, 0.86, 0.82, 48, 32, 32);
-const foilPos = foilGeo.attributes.position;
-for (let i = 0; i < foilPos.count; i++) {
-  const x = foilPos.getX(i),
-    y = foilPos.getY(i),
-    z = foilPos.getZ(i);
-  const d = 1 + 0.026 * noise2D(24 * x + 13 * y, 25 * z + 11 * y, 15);
-  foilPos.setXYZ(i, x * d, y * d, z * d);
-}
-foilGeo.computeVertexNormals();
-const craft = group(scene);
-const dishes = [],
-  wings = [];
-solid(craft, foilGeo, paint(0xebac5a, 0.74, 0.35));
-box(craft, white, 1.26, 0.095, 0.92, 0, 0.466, 0);
-box(craft, enamel, 1.265, 0.024, 0.925, 0, 0.447, 0);
-box(craft, steel, 1.26, 0.12, 0.92, 0, -0.46, 0);
-box(craft, white, 1.29, 0.039, 0.945, 0, -0.426, 0);
-box(craft, rubber, 0.69, 0.53, 0.044, 0, 0, 0.424);
-for (let i = 0; i < 9; i++) box(craft, steel, 0.61, 0.021, 0.025, 0, -0.201 + i * 0.05, 0.458);
-for (const s of [-1, 1]) {
-  box(craft, white, 0.056, 0.86, 0.89, 0.51 * s, 0, 0);
-  for (const y of [-0.36, 0, 0.36]) {
-    const fastener = solid(
-      craft,
-      new THREE.CylinderGeometry(0.016, 0.016, 0.015, 6),
-      graphite,
-      0.51 * s,
-      y,
-      0.45,
-    );
-    fastener.rotation.x = Math.PI / 2;
-  }
-  barrel(craft, steel, Math.min(s * 0.58, s * 0.95), Math.max(s * 0.58, s * 0.95), 0.075);
-  const hinge = group(craft, 0.746 * s, 0, 0);
-  barrel(hinge, graphite, -0.084, 0.084, 0.103);
-  for (const x of [-0.078, 0.078]) collar(hinge, brass, x, 0.097, 0.012);
-  for (const y of [-0.36, 0.36]) {
-    tube(hinge, steel, new THREE.LineCurve3(V(0), V(0.172 * s, y, 0)), 0.014, 1);
-  }
-  const wing = group(craft, 1.975 * s, 0, 0);
-  wings.push(wing);
-  box(wing, steel, 2.16, 1.065, 0.049);
-  box(wing, photovoltaic, 2.11, 1.014, 0.054);
-  for (const x of [-0.53, 0, 0.53]) box(wing, white, 0.014, 1.06, 0.066, x, 0, 0);
-  for (const y of [-0.52, 0.52]) box(wing, brass, 2.16, 0.015, 0.065, 0, y, 0);
-  const dish = group(craft, 0.399 * s, -0.555, 0.18);
-  dishes.push(dish);
-  bead(dish, graphite, 0.103);
-  const profile = Array.from({ length: 14 }, (_, i) => new THREE.Vector2(0.026 * i, -0.14 * (i / 13) ** 2));
-  solid(dish, new THREE.LatheGeometry(profile, 48), paint(ivory, 0.27, 0.32, { side: THREE.DoubleSide }));
-  const lip = solid(dish, new THREE.TorusGeometry(0.336, 0.012, 8, 56), steel, 0, -0.14, 0);
-  lip.rotation.x = Math.PI / 2;
-  for (let j = 0; j < 3; j++) {
-    const a = (j * TAU) / 3;
-    tube(
-      dish,
-      steel,
-      new THREE.LineCurve3(V(0.31 * Math.cos(a), -0.126, 0.31 * Math.sin(a)), V(0, -0.35, 0)),
-      0.008,
-      1,
-    );
-  }
-  solid(dish, new THREE.CylinderGeometry(0.035, 0.061, 0.102, 20), brass, 0, -0.364, 0);
-  solid(dish, new THREE.CylinderGeometry(0.044, 0.044, 0.02, 20), graphite, 0, -0.424, 0);
-}
-solid(craft, new THREE.CylinderGeometry(0.18, 0.22, 0.17, 32), brass, 0, 0.58, 0);
-bead(craft, white, 0.17, 0, 0.68, 0);
-const orbits = group(earth);
-orbits.rotation.set(-52 * rad, -37 * rad, 0.23, "YXZ");
-const orbitR = 4.02;
-const rail = solid(
-  orbits,
-  new THREE.TorusGeometry(orbitR, 0.006, 8, 256),
-  ink(0xabdbff, { opacity: 0.58, transparent: true, depthWrite: false }),
-);
-rail.rotation.x = Math.PI / 2;
-const fleet = Array.from({ length: 9 }, () => {
-  const sat = group(orbits);
-  box(sat, brass, 0.104, 0.098, 0.1);
-  box(sat, white, 0.092, 0.046, 0.014, 0, 0, 0.05);
-  for (const s of [-1, 1]) {
-    box(sat, steel, 0.18, 0.085, 0.024, s * 0.15, 0, 0);
-    box(sat, enamel, 0.166, 0.071, 0.028, s * 0.15, 0, 0);
-  }
-  return sat;
-});
-const beams = [-1, 1].map((s) => {
-  const beam = group(scene);
-  const ray = barrel(beam, ink(0xb8f5ff), 0, 1, 0.007);
-  const cone = barrel(
-    beam,
-    ink(0x52c5ff, { transparent: true, opacity: 0.105, depthWrite: false }),
-    0,
-    1,
-    0.01,
-    0.096,
-  );
-  const spot = bead(beam, ink(0xd7ffff), 0.037);
-  glint(spot, 0x65dfff, 0.43);
-  const target = solid(spot, new THREE.TorusGeometry(2.1, 0.14, 6, 40), ink(0xaeefff));
-  const packet = bead(beam, ink(0xffffff), 0.023);
-  glint(packet, 0x8ceaff, 0.23);
-  return { s, beam, ray, cone, spot, packet, target };
-});
-const axisX = V(1, 0, 0);
-function relay(act, u) {
-  const close = act === 4;
-  craft.visible = close;
-  orbits.visible = act === 5;
-  beams.forEach((b) => (b.beam.visible = close || act === 5));
-  if (!close && act !== 5) return;
-  const p = st.isPortrait,
-    bank = smoothstep(0.02, 0.98, u);
-  // Keep the radio terminals on the near side of the limb. The camera
-  // tracks the bus while the two gimbals aim independently at the ports.
-  const size = p ? 1.09 : 1.217;
-  craft.scale.setScalar(size);
-  const height = p ? 1.59 + 0.16 * bank : 0.57 + 0.1 * Math.sin(u * Math.PI);
-  craft.position.set((u - 0.5) * (p ? 0.32 : 1.02), size * height, p ? -1.61 : -1.64);
-  craft.rotation.set(0.33 - 0.21 * bank, -0.54 + 0.83 * bank, p ? 0.44 - 0.21 * u : 0.186 - 0.31 * u, "ZYX");
-  wings.forEach((wing, i) => (wing.rotation.x = -0.29 + 0.48 * u + i * 0.046));
-  fleet.forEach((sat, i) => {
-    const angle = (TAU * i) / fleet.length + (u - 0.48) * 0.38;
-    sat.position.set(orbitR * Math.sin(angle), 0, orbitR * Math.cos(angle));
-    sat.rotation.set(0.32, angle, 0, "YXZ");
-  });
-  beams.forEach(({ s, beam, ray, cone, spot, packet, target }, i) => {
-    const end = hubs[i].getWorldPosition(V());
-    let origin;
-    if (close) {
-      const dish = dishes[i];
-      const direction = craft.worldToLocal(end.clone()).sub(dish.position).normalize();
-      dish.quaternion.setFromUnitVectors(V(0, -1, 0), direction);
-      origin = dish.localToWorld(V(0, -0.434, 0));
-    } else {
-      origin = fleet[0].getWorldPosition(V());
-    }
-    const delta = end.clone().sub(origin),
-      len = delta.length();
-    beam.position.copy(origin);
-    beam.quaternion.setFromUnitVectors(axisX, delta.normalize());
-    // CylinderGeometry scales about its centre, so translate by half the
-    // measured distance too. Both ends then stay on their moving sockets.
-    ray.scale.y = cone.scale.y = len;
-    ray.position.x = cone.position.x = len / 2;
-    const width = close ? (p ? 1.45 : 1) : 0.79;
-    ray.scale.x = ray.scale.z = width;
-    cone.scale.x = cone.scale.z = width;
-    spot.scale.setScalar(0.037 * width);
-    target.visible = close;
-    target.quaternion.copy(beam.quaternion).invert();
-    spot.position.x = len;
-    const q = (u * (close ? 2.25 : 1.7) + 0.08) % 1;
-    packet.visible = s < 0 === q < 0.5;
-    packet.position.x = Math.abs(2 * q - 1) * len;
-  });
-}
-
 // Frame by measured pixel radius or lens distance. The principal point shifts
 // independently of the camera's aim, keeping a round limb in both formats.
 function frame(z, x, y, fov = 32) {
@@ -884,88 +706,192 @@ function frame(z, x, y, fov = 32) {
   camera.fov = fov;
   camera.setViewOffset(st.W, st.H, st.W / 2 - x, st.H / 2 - y, st.W, st.H);
 }
+// Interpolate in log distance to keep lens travel even across changes in scale.
+// The moving target is recomputed from the geometry on every seek.
+function dolly(point, distance, amount, direction = V(0, 0, 1)) {
+  const z = camera.position.z;
+  const focus = point.clone().multiplyScalar(smoothstep(0, 0.76, amount));
+  const offset = V(0, 0, 1).lerp(direction, amount).normalize();
+  camera.position.copy(focus).addScaledVector(offset, z * (distance / z) ** amount);
+  camera.lookAt(focus);
+}
 function globe(r, x, y, lon, lat, roll) {
   const focal = st.H / (2 * Math.tan(16 * rad));
   frame(R * Math.hypot(1, focal / r), x, y);
   earth.rotation.set(lat * rad, -lon * rad, roll * rad, "ZXY");
 }
-function shoot(act, u) {
+const devices = makeDevices({
+  scene,
+  st,
+  group,
+  paint,
+  ink,
+  solid,
+  box,
+  bead,
+  tube,
+  glint,
+  canvas,
+  texture,
+  V,
+});
+const fiber = makeFiber({ scene, camera, group, bead, glint, solid, ink, V });
+const harbour = makeHarbour(canvas);
+const swimmer = bead(repeater, signal, 0.062);
+glint(swimmer, 0xffc154, 0.89);
+add(swimmer, new THREE.PointLight(0xffb363, 1.1, 1.44));
+const district = makeDistrict({
+  scene,
+  camera,
+  st,
+  frame,
+  group,
+  solid,
+  bead,
+  glint,
+  barrel,
+  collar,
+  tube,
+  paint,
+  ink,
+  V,
+  steel,
+  copper,
+  rubber,
+  ball,
+});
+
+function shoot(shot, u, time, openingCable = false) {
   const { W, H, isPortrait: p } = st;
   const ease = 0.33 * u + 0.67 * smoothstep(0, 1, u);
-  planet.visible = act === 0 || act === 1 || act >= 4;
-  planet.position.set(0, 0, 0);
-  cable.visible = act === 2;
-  deep.visible = act === 3;
+  planet.visible = shot === "atlas";
+  district.city.visible = shot === "district";
+  cable.visible = shot === "cutaway";
+  deep.visible = shot === "boost" || shot === "dive";
+  swimmer.visible = shot === "dive";
   scene.fog = deep.visible ? waterFog : null;
-  key.castShadow = act >= 2 && act <= 4;
+  key.castShadow = deep.visible || cable.visible || district.city.visible || shot === "wifi";
   key.color.set(deep.visible ? 0xb9ecff : 0xfff6e8);
   key.intensity = deep.visible ? 4.45 : 2.61;
   rim.position.set(4.4 - 4.7 * ease, deep.visible ? 3.7 : 2.3, -6.8);
   rim.intensity = deep.visible ? 5.4 : 4.6;
   fill.intensity = deep.visible ? 0.57 : 0.72;
   scene.environmentIntensity = deep.visible ? 0.46 : 0.84;
-  switch (act) {
-    case 0:
-      globe(
-        (p ? 476 : 503) + (p ? 62 : 119) * ease,
-        p ? W / 2 : W * 0.73,
-        p ? H * 0.515 : H * 0.508,
-        -58 + 25 * ease,
-        23 + 12 * ease,
-        10 - 7 * u,
-      );
+  if (shot === "send" || shot === "receive") {
+    rim.position.set(4.7 - 8 * ease, 1.8, 3.4);
+    rim.intensity = 3.3;
+  }
+  rim.color.set(shot === "receive" ? 0xffbd86 : 0xb9deff);
+  devices.pose(shot, u, time);
+  switch (shot) {
+    case "send":
+    case "receive": {
+      const start = shot === "send";
+      const push = start ? smoothstep(0.784, 1.06, u) : smoothstep(0.39, 0.86, u);
+      const d = (p ? 20.32 : start ? 13.66 : 12.75) - 0.84 * ease;
+      const anchor = start ? V(-0.41, -0.16, 0.173) : V(0, -0.04, 0.173);
+      const x = p ? 0.468 - (start ? 0 : 0.023 * push) : 0.715 - (start ? 0.21 * push : 0.025 * push);
+      const y = p ? 0.435 : start ? 0.41 : 0.444;
+      if (cover) frame(p ? 20.12 : 12.28, W * (p ? 0.51 : 0.724), H * (p ? 0.512 : 0.487));
+      else frame(d, W * x, H * (y + push * 0.044));
+      dolly(devices.phone.localToWorld(anchor), start ? 2.7 : p ? 13.65 : 9.7, push);
       break;
-    case 1:
-      globe(
-        (p ? 614 : 870) * (1 + (p ? 0.175 : 0.208) * ease),
-        W * (0.5 + 0.011 * u),
-        H * (p ? 0.505 : 0.574),
-        -43 + 11 * ease,
-        42 + 7 * u,
-        p ? 27 - 10 * u : 5 - 10 * u,
-      );
+    }
+    case "dive": {
+      const d = (p ? 6.4 : 4.9) - 1.2 * ease + 4.3 * (1 - smoothstep(0, 0.48, u));
+      const k = 0.52 - 0.36 * ease;
+      const focus = repeater.position.clone().add(cableRun.getPointAt(k));
+      const elevation = 1.18 - 0.91 * ease;
+      frame(d, W * (p ? 0.47 : 0.5), H * (p ? 0.456 : 0.57), 41);
+      camera.position.copy(focus).add(V(d * 0.49, d * Math.sin(elevation), d * Math.cos(elevation)));
+      camera.lookAt(focus);
+      camera.rotateZ(p ? 0.67 - 0.37 * u : 0.18 - 0.29 * u);
+      silt.position.set(0.3 * u, 0.8 * u, 0);
+      swimmer.position.copy(cableRun.getPointAt(0.76 - 0.754 * u)).add(V(0, 0.13, 0.07));
+      spark.visible = streak.visible = false;
+      lamp.emissiveIntensity = 0.42;
+      underLight.intensity = 0.04;
+      waterFog.density = 0.64 / d;
       break;
-    case 2:
-      frame(p ? 18.6 - 2.91 * ease : 10.98 - 1.94 * ease, W / 2, H * (p ? 0.428 : 0.506));
+    }
+    case "wifi": {
+      const push = smoothstep(0.75, 1.03, u);
+      frame((p ? 17.65 : 10.75) - 1.16 * ease, W * (p ? 0.455 : 0.5), H * (p ? 0.428 : 0.495), 35);
+      dolly(devices.signal.getWorldPosition(V()), 1.22, push, V(-0.66, 0.22, 0.71));
+      break;
+    }
+    case "district":
+      district.pose(u, time);
+      break;
+    case "cutaway": {
+      const enter = 1 - smoothstep(-0.025, 0.205, u);
+      const zoom = smoothstep(0.744, 1.023, u);
+      frame(
+        p ? 18.6 - 2.91 * ease : 10.98 - 1.94 * ease,
+        W * (p ? 0.472 : 0.5),
+        H * (p ? 0.411 + zoom * 0.042 : 0.49),
+      );
       openCable(u, p);
+      if (openingCable) {
+        const yaw = cover ? 0.68 : 0.33 + 0.245 * time;
+        const roll = cover ? (p ? 0.36 : 0.142) : (p ? 0.238 : -0.038) + 0.042 * time;
+        const distance = cover ? (p ? 14.52 : 10.7) : (p ? 21.4 : 19.1) - time * 0.72;
+        const x = cover ? (p ? 0.58 : 0.499) : p ? 0.63 : 0.46;
+        const y = cover ? (p ? 0.766 : 0.81) : (p ? 0.836 : 0.745) - 0.016 * time;
+        frame(distance, W * x, H * y);
+        cable.rotation.set(-0.11, yaw, roll, "ZYX");
+        cable.position.set(0.51, 0, 0);
+      }
+      const strand = fibers[1].path;
+      if (enter > 0) {
+        dolly(cable.localToWorld(strand.getPointAt(0.09)), 1.5, enter);
+      } else if (zoom > 0) {
+        const point = fibers[1].head.getWorldPosition(V());
+        const back = V(-0.92, 0.22, 0.34).transformDirection(cable.matrixWorld);
+        dolly(point, 0.33, zoom, back);
+      }
       break;
-    case 3: {
-      const d = p ? 21.6 - 4.1 * ease : 10.42 - 2.58 * ease;
-      const az = 0.48 - 0.73 * ease,
-        el = 0.17 + 0.184 * u;
-      frame(d, W / 2, H * (p ? 0.48 : 0.514));
+    }
+    case "fiber":
+      frame(1, W * (p ? 0.472 : 0.5), H * (p ? 0.452 : 0.47), p ? 87 : 66);
+      break;
+    case "boost": {
+      const lift = smoothstep(0.793, 1.055, u);
+      const enter = 1 - smoothstep(-0.036, 0.189, u);
+      const d = (p ? 20.5 - 4.1 * ease : 10.42 - 2.58 * ease) * (1 + 1.42 * lift) * (1 - 0.76 * enter);
+      const az = 0.48 - 0.73 * ease - enter * 0.74,
+        el = 0.17 + 0.184 * u + 1.17 * lift;
+      frame(d, W * (p ? 0.47 : 0.5), H * (p ? 0.44 : 0.514));
+      const x = -1.48 * enter;
       camera.position.set(
-        d * Math.sin(az) * Math.cos(el),
+        x + d * Math.sin(az) * Math.cos(el),
         d * Math.sin(el) - 0.36,
         d * Math.cos(az) * Math.cos(el),
       );
-      camera.lookAt(0, -0.36, 0);
+      camera.lookAt(x, -0.36, 0);
       if (p) camera.rotateZ(-0.53 - 0.16 * ease);
       silt.position.set(0.74 * u, u * 0.42, 0);
+      spark.visible = streak.visible = true;
       amplify(u);
-      waterFog.density = (p ? 0.51 : 0.57) / d;
+      waterFog.density = ((p ? 0.51 : 0.57) + 1.42 * lift) / d;
       break;
     }
-    case 4:
-      frame(p ? 24.5 - 2.15 * ease : 10.35 - 1.42 * ease, W / 2, H * (p ? 0.498 : 0.51));
-      planet.scale.setScalar(p ? 1.46 : 1);
-      planet.position.set(0, p ? -5.24 : -3.89, -2.5);
-      earth.rotation.set(-0.12, rad * (44 - 13 * ease), -0.085, "ZXY");
-      break;
-    case 5:
+    case "atlas": {
+      const lift = 1 - smoothstep(-0.08, 0.19, u);
+      const land = smoothstep(0.79, 1.035, u);
       globe(
-        (p ? 376 : 424) - (p ? 45 : 61) * ease,
-        W / 2,
-        H * (p ? 0.495 : 0.46),
-        -46 + 26 * ease,
-        34 - 15 * ease,
-        6 - 11 * u,
+        ((p ? 620 : 1030) - (p ? 177 : 376) * ease) * (1 + 3 * lift ** 2 + 2.75 * land ** 2),
+        W * (p ? 0.47 : 0.5),
+        H * (p ? 0.445 : 0.535),
+        -43 + 9 * ease + land * 34,
+        47 - 11 * ease + 15.5 * land,
+        (p ? 27 - 10 * u : 6 - 9 * u) * (1 - land),
       );
+      updateRoutes(u);
       break;
+    }
   }
-  if (act !== 4) planet.scale.setScalar(1);
-  updateRoutes(act, u);
-  relay(act, u);
+  fiber(shot === "fiber", u);
   renderer.render(scene, camera);
 }
 
@@ -979,21 +905,23 @@ const grain = canvas(384, 384, (g, w, h) => {
   }
   g.putImageData(im, 0, 0);
 });
-function backdrop(act, u) {
+function backdrop(shot, u) {
   const { W, H, ctx: c } = st;
+  if (shot === "send" || shot === "receive") return harbour(st, shot === "receive", u);
   const x = W * (0.49 + 0.1 * u),
-    y = H * (act === 3 ? 0.04 : 0.4);
+    y = H * (deep.visible ? 0.04 : 0.4);
   const g = c.createRadialGradient(x, y, 0, x, y, Math.max(W, H) * 0.72);
-  const palette =
-    act === 3
+  const palette = district.city.visible
+    ? ["#346285", "#14354e", "#061423"]
+    : deep.visible
       ? ["#448598", "#15394e", "#061524"]
-      : act === 2
+      : shot === "cutaway"
         ? ["#51677e", "#2b3c52", "#101b2a"]
         : ["#354961", "#17283b", "#080f1c"];
   palette.forEach((s, i) => g.addColorStop(i / 2, s));
   c.fillStyle = g;
   c.fillRect(0, 0, W, H);
-  if (act === 3) {
+  if (deep.visible) {
     c.save();
     c.globalCompositeOperation = "screen";
     c.transform(1, 0, -0.35, 1, W * 0.07, 0);
@@ -1009,7 +937,87 @@ function backdrop(act, u) {
     c.restore();
   }
 }
-function finish(act) {
+const bubbleRng = createRng(220);
+const bubbles = Array.from({ length: 92 }, () => ({
+  x: bubbleRng(),
+  y: bubbleRng(),
+  phase: TAU * bubbleRng(),
+  depth: bubbleRng(),
+}));
+
+// The waterline sweeps past the lens between the send tap and the sea floor.
+function plunge(t) {
+  if (t < 1.16 || t >= 3) return;
+  const { W, H, ctx: c } = st;
+  const k = smoothstep(1.16, 1.4, t);
+  c.save();
+  if (t < 1.68) {
+    const h = H * (1.1 - 1.28 * k);
+    const water = c.createLinearGradient(0, h - 120, 0, h + H * 0.52);
+    water.addColorStop(0, "#146d9100");
+    water.addColorStop(0.26, "#8ce1f4");
+    water.addColorStop(0.43, "#177e9d");
+    water.addColorStop(1, "#0d384c");
+    c.globalAlpha = 1 - smoothstep(1.4, 1.68, t);
+    c.beginPath();
+    c.moveTo(0, H);
+    for (let x = 0; x <= W + 15; x += 15)
+      c.lineTo(x, h + 35 * Math.sin(x * 0.011 + 9 * t) + 12 * Math.sin(x * 0.029 + 13 * t));
+    c.lineTo(W, H);
+    c.closePath();
+    c.fillStyle = water;
+    c.fill();
+  }
+  c.globalCompositeOperation = "screen";
+  for (const { x, y, depth, phase } of bubbles) {
+    const p = (t - 1.21) * (0.62 + depth * 0.45) + y;
+    const r = 1.8 + depth ** 4 * 17;
+    const a = x * W + 32 * Math.sin(phase + 6 * t);
+    const b = H * (1.16 - p);
+    c.globalAlpha = 0.66 * smoothstep(1.24, 1.51, t) * (1 - smoothstep(1.75, 2.88, t));
+    c.lineWidth = 1 + r * 0.086;
+    c.beginPath();
+    c.ellipse(a, b, r, r * 0.89, 0, 0, TAU);
+    c.strokeStyle = "#94ddef82";
+    c.stroke();
+    c.beginPath();
+    c.arc(a, b, r * 0.68, 3.57, 4.93);
+    c.strokeStyle = "#e5ffff";
+    c.stroke();
+  }
+  c.restore();
+}
+
+// Keep the caption sharp over the brief optical transitions.
+function transition(t) {
+  const { W, H, isPortrait: p, ctx: c } = st;
+  const joins = [
+    ["district", 0.116, "#ffc866", 0.41],
+    ["cutaway", 0.138, "#ffcd74", 0.44],
+    ["fiber", 0.152, "#ffae42", 0.72],
+    ["boost", 0.141, "#ffbe54", 0.56],
+    ["atlas", 0.219, "#103749", 0.97],
+    ["receive", 0.192, "#ffd497", 0.63],
+  ];
+  for (const [cue, duration, color, amount] of joins) {
+    const delta = Math.abs(t - shotsByName[cue].start);
+    if (delta >= duration) continue;
+    c.save();
+    const x = W * (p ? 0.47 : 0.5);
+    const y = H * (p ? 0.45 : 0.49);
+    const k = 1 - smoothstep(0, duration, delta);
+    const light = c.createRadialGradient(x, y, 1, x, y, (0.28 + k * 0.53) * Math.max(W, H));
+    light.addColorStop(0, "#ffffdf");
+    light.addColorStop(0.31, color);
+    light.addColorStop(1, color + "00");
+    c.globalCompositeOperation = cue === "atlas" ? "source-over" : "screen";
+    c.globalAlpha = k * amount;
+    c.fillStyle = cue === "atlas" ? color : light;
+    c.fillRect(0, 0, W, H);
+    c.restore();
+  }
+}
+function finish(shot) {
   const { ctx: c, W, H } = st;
   const g = c.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, "#030e1f52");
@@ -1018,9 +1026,10 @@ function finish(act) {
   g.addColorStop(1, "#020915de");
   c.fillStyle = g;
   c.fillRect(0, 0, W, H);
-  if (act === 0 && !st.isPortrait) {
+  if ((shot === "send" || shot === "receive") && !st.isPortrait) {
     const lift = c.createLinearGradient(0, 0, W * 0.51, 0);
-    lift.addColorStop(0, "#09162988");
+    lift.addColorStop(0, "#091629c1");
+    lift.addColorStop(0.72, "#09162977");
     lift.addColorStop(1, "#09162900");
     c.fillStyle = lift;
     c.fillRect(0, 0, W, H);
@@ -1048,6 +1057,7 @@ function type(str, x, y, size, opts = {}) {
   });
 }
 function leader(str, anchor, x, y, width, alpha = 1) {
+  if (alpha <= 0) return;
   const { ctx: c, isPortrait: p } = st;
   const [a, b] = screen(anchor);
   const bottom = y > b;
@@ -1076,59 +1086,83 @@ function leader(str, anchor, x, y, width, alpha = 1) {
       maxWidth: width,
       alpha,
       letterSpacing: 0,
-      strokeWidth: 3,
-      strokeColor: "#0a1c3275",
+      strokeWidth: 4,
+      strokeColor: "#0a1c32c9",
     });
 }
-function lettering(t, act, u) {
+function lettering(t, act, shot, u) {
   const { W, H, safe: s, isPortrait: p } = st;
-  const cx = W / 2,
-    x = s.left + 15;
-  const intro = smoothstep(0, 0.15, u),
-    lift = 12 * (1 - intro);
-  switch (act) {
-    case 0: {
-      const tx = p ? cx : x,
-        ty = p ? s.top + 85 : H * 0.423;
-      const align = p ? "center" : "left";
-      type("Băng qua", tx, ty + lift, p ? 76 : 65, {
-        style: "italic",
-        weight: 500,
-        align,
-        role: "headline",
-        color: "#ddebf7",
-      });
-      type("Đại Tây Dương", tx, ty + lift + (p ? 143 : 134), p ? 116 : 96, {
-        weight: 700,
-        align,
-        maxWidth: p ? s.w - 20 : W * 0.36,
-        role: "headline",
-      });
+  const cx = W * (p ? 0.47 : 0.5),
+    tx = p ? cx : s.left + 87;
+  const lift = 17 * (1 - smoothstep(0, 0.22, u));
+  const heading = {
+    align: p ? "center" : "left",
+    weight: 700,
+    role: "headline",
+    maxWidth: p ? s.w - 88 : W * 0.42,
+    alpha:
+      shot === "send"
+        ? 1 - smoothstep(0.69, 0.806, u)
+        : shot === "receive" && p
+          ? 1 - smoothstep(0.412, 0.54, u)
+          : 1,
+  };
+  switch (shot) {
+    case "send": {
+      const dy = cover && p ? 84 : 0;
+      type(
+        "Wi-Fi",
+        tx,
+        (p ? s.top + 88 + dy : H * (cover ? 0.318 : 0.407)) + lift,
+        cover ? (p ? 149 : 187) : p ? 109 : 156,
+        { ...heading, color: "#ffcb78" },
+      );
+      type(
+        "dưới biển?",
+        tx,
+        (p ? s.top + (cover ? 224 : 198) + dy : H * (cover ? 0.479 : 0.55)) + lift,
+        cover ? (p ? 119 : 122) : p ? 94 : 116,
+        heading,
+      );
       break;
     }
-    case 1:
+    case "dive":
+      type("Cáp quang biển", cx, p ? s.top + 156 : s.top + 88, p ? 74 : 68, {
+        role: "headline",
+        alpha: smoothstep(0.16, 0.39, u),
+      });
+      break;
+    case "wifi":
       leader(
-        "New York",
-        hubs[0].getWorldPosition(V()),
-        W * (p ? 0.346 : 0.251),
-        H * (p ? 0.684 : 0.711),
-        W * 0.32,
-      );
-      leader(
-        "Luân Đôn",
-        hubs[1].getWorldPosition(V()),
-        W * (p ? 0.592 : 0.698),
-        H * (p ? 0.265 : 0.154),
-        W * 0.32,
+        "Bộ phát Wi-Fi",
+        devices.router.localToWorld(V(0.45, 0.29, -0.13)),
+        W * (p ? 0.695 : 0.742),
+        H * (p ? 0.267 : 0.208),
+        W * (p ? 0.336 : 0.28),
+        smoothstep(0.14, 0.33, u) * (1 - smoothstep(0.704, 0.798, u)),
       );
       break;
-    case 2:
+    case "district":
       leader(
-        "Sợi quang",
+        "Cáp ngầm",
+        district.anchor(),
+        W * (p ? 0.57 : 0.615),
+        H * (p ? 0.428 : 0.59),
+        W * 0.31,
+        smoothstep(0.3, 0.37, u) * (1 - smoothstep(0.626, 0.695, u)),
+      );
+      break;
+    case "cutaway": {
+      // Let the eye travel from the steel sleeve to the much smaller glass core.
+      const steelLabel = smoothstep(0.117, 0.192, u) * (1 - smoothstep(0.442, 0.548, u));
+      const fiberLabel = smoothstep(0.35, 0.422, u) * (1 - smoothstep(0.716, 0.79, u));
+      leader(
+        "Mảnh như sợi tóc",
         cable.localToWorld(fibers[p ? 8 : 1].path.getPointAt(p ? 0.075 : 0.102)),
-        W * (p ? 0.643 : 0.197),
-        H * (p ? 0.718 : 0.321),
-        W * (p ? 0.45 : 0.26),
+        W * (p ? 0.562 : 0.207),
+        H * (p ? 0.631 : 0.321),
+        W * (p ? 0.71 : 0.32),
+        fiberLabel,
       );
       leader(
         "Giáp thép",
@@ -1136,74 +1170,190 @@ function lettering(t, act, u) {
         W * (p ? 0.226 : 0.68),
         H * (p ? 0.231 : 0.184),
         W * (p ? 0.345 : 0.256),
-        smoothstep(0.05, 0.28, u),
+        steelLabel,
       );
       break;
-    case 3:
+    }
+    case "fiber":
+      type("Xung sáng", p ? cx : s.left + 30, s.top + (p ? 131 : 95) + lift, p ? 92 : 79, {
+        ...heading,
+        alpha: smoothstep(0.1, 0.248, u) * (1 - smoothstep(0.884, 0.97, u)),
+        color: "#fff2c1",
+      });
+      break;
+    case "boost":
       leader(
         "Bộ khuếch đại",
         repeater.localToWorld(V(-0.17, 0.516, 0.232)),
         W * (p ? 0.415 : 0.495),
-        H * (p ? 0.304 : 0.239),
+        H * (p ? 0.264 : 0.239),
         s.w * 0.74,
+        smoothstep(0.13, 0.3, u) * (1 - smoothstep(0.76, 0.88, u)),
       );
       break;
-    case 4:
-      type("Quỹ đạo thấp", p ? cx : x, s.top + (p ? 157 : 62) + lift, p ? 84 : 67, {
+    case "atlas": {
+      const show = smoothstep(0.08, 0.223, u) * (1 - smoothstep(0.774, 0.88, u));
+      type("ĐẠI TÂY DƯƠNG", cx, H * (p ? 0.485 : 0.532), p ? 30 : 29, {
         weight: 600,
-        align: p ? "center" : "left",
-        role: "headline",
+        letterSpacing: 5,
+        color: "#d7f1ff",
+        alpha: 0.9 * show,
       });
-      break;
-    case 5:
       leader(
-        "Vô tuyến",
-        fleet[0].getWorldPosition(V()),
-        W * (p ? 0.725 : 0.635),
-        H * (p ? 0.269 : 0.106),
-        W * 0.26,
+        "New York",
+        hubs[0].getWorldPosition(V()),
+        W * (p ? 0.295 : 0.24),
+        H * (p ? 0.628 : 0.701),
+        W * 0.32,
+        show,
       );
       leader(
-        "Cáp quang",
-        earth.localToWorld(routes[0].path.getPointAt(0.105)),
-        W * (p ? 0.275 : 0.34),
-        H * (p ? 0.269 : 0.106),
-        W * 0.26,
+        "Luân Đôn",
+        hubs[1].getWorldPosition(V()),
+        W * (p ? 0.634 : 0.755),
+        H * (p ? 0.222 : 0.192),
+        W * 0.32,
+        show * smoothstep(0.242, 0.413, u),
       );
       break;
+    }
+    case "receive": {
+      const ty = p ? s.top + 103 : H * 0.391;
+      type("Luân Đôn", tx, ty + lift, p ? 86 : 102, heading);
+      const k = smoothstep(0.052, 0.153, u) * heading.alpha;
+      const offset = p ? -107 : 0;
+      type("Đã nhận", tx + offset, ty + (p ? 88 : 104), p ? 55 : 66, {
+        ...heading,
+        weight: 500,
+        color: "#ffe1a7",
+        alpha: k,
+      });
+      const c = st.ctx;
+      c.save();
+      c.globalAlpha = k;
+      c.translate(tx + (p ? 44 : 294), ty + (p ? 64 : 77));
+      c.scale(k, k);
+      c.lineCap = c.lineJoin = "round";
+      c.strokeStyle = "#66edd8";
+      c.lineWidth = 8;
+      for (const x of [0, 24]) {
+        c.beginPath();
+        c.moveTo(x, -1);
+        c.lineTo(x + 16, 15);
+        c.lineTo(x + 51, -21);
+        c.stroke();
+      }
+      c.restore();
+      break;
+    }
   }
+  if (cover) return;
   const cue = captions[act];
   const ctx = st.ctx;
-  const shade = ctx.createLinearGradient(0, s.bottom - (p ? 260 : 195), 0, H);
+  // Leave room for platform controls along the right and the bottom of vertical video.
+  const bottom = p ? Math.min(s.bottom, H * 0.735) : s.bottom - 20;
+  const shade = ctx.createLinearGradient(0, bottom - (p ? 221 : 178), 0, H);
   shade.addColorStop(0, "rgba(3,13,26,0)");
-  shade.addColorStop(0.68, "rgba(3,13,26,.54)");
+  if (shot === "send" && p) {
+    shade.addColorStop(0.195, "rgba(3,13,26,.63)");
+    shade.addColorStop(0.299, "rgba(3,13,26,.66)");
+    shade.addColorStop(0.485, "rgba(3,13,26,.05)");
+  } else shade.addColorStop(p ? 0.267 : 0.68, "rgba(3,13,26,.59)");
   shade.addColorStop(1, "rgba(3,13,26,.76)");
+  ctx.save();
+  if (shot === "receive") ctx.globalAlpha = 1 - smoothstep(0.43, 0.55, u);
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, W, H);
+  ctx.restore();
   if (t >= cue.start && t < cue.end) {
     const lines = p ? plan.cues[act].lines : [cue.text];
     const alpha = smoothstep(cue.start, cue.start + 0.13, t) * (1 - smoothstep(cue.end - 0.12, cue.end, t));
     lines.forEach((line, i) =>
-      type(line, cx, s.bottom - (p ? 36 : 20) - (lines.length - 1 - i) * 75, p ? 50 : 43, {
+      type(line, cx, bottom - (lines.length - 1 - i) * 73, p ? 55 : 48, {
         alpha,
-        weight: 500,
+        weight: p ? 700 : 600,
+        maxWidth: p ? Math.min(826, s.w) : s.w - 32,
+        color: p && i === 1 ? "#ffda92" : "#f7f9fc",
         role: "caption",
-        strokeColor: "#06111e88",
-        strokeWidth: 2,
+        strokeColor: "#06111ebe",
+        strokeWidth: p ? 4 : 2,
       }),
     );
   }
 }
+// The cover and the live opening share the split waterline. Render each
+// subject with its own camera to keep both the phone and the fibers in focus.
+function belowSurface(u) {
+  const { ctx: c, W, H, isPortrait: p } = st;
+  const k = cover ? 0 : u;
+  const level = H * (cover ? (p ? 0.623 : 0.609) : (p ? 0.651 : 0.653) - 0.038 * k);
+  const slope = cover || p ? -0.041 : 0.063;
+  c.save();
+  c.beginPath();
+  for (let x = -4; x < W + 5; x += 4) {
+    const wave =
+      14 * Math.sin(0.009 * x + 1 + 4.6 * k) +
+      6 * Math.sin(0.021 * x - 5 * k) +
+      3 * Math.sin(0.064 * x + 8 * k);
+    c.lineTo(x, level + wave + slope * (x - W / 2));
+  }
+  c.lineTo(W + 6, H);
+  c.lineTo(-6, H);
+  c.closePath();
+  c.strokeStyle = "#d8ffff";
+  c.lineWidth = 4;
+  c.stroke();
+  c.clip();
+  const water = c.createLinearGradient(0, level - 78, 0, H);
+  for (const [stop, color] of [
+    [0, "#b1fbff"],
+    [0.17, "#177c9b"],
+    [0.48, "#063c60"],
+    [1, "#031024"],
+  ])
+    water.addColorStop(stop, color);
+  c.fillStyle = water;
+  c.fillRect(0, 0, W, H);
+  for (const { x, y, depth } of bubbles) {
+    c.fillStyle = "#bdfcff0a";
+    c.beginPath();
+    c.moveTo(x * W, level - 80);
+    c.lineTo(x * W + depth * 40, level - 80);
+    c.lineTo(x * W - 231, H);
+    c.fill();
+    c.strokeStyle = "#c3f6ff76";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(
+      x * W + 12 * Math.sin(6 * k) * depth,
+      level + y * (H - level) - k * 131 * depth,
+      1 + depth ** 3 * 8,
+      0,
+      TAU,
+    );
+    c.stroke();
+  }
+  shoot("cutaway", cover ? 0.584 : 0.53 + 0.102 * k, k, true);
+  c.drawImage(renderer.domElement, 0, 0);
+  c.restore();
+}
 st.start((t) => {
+  if (cover) t = 0.63;
   const act = Math.max(
     0,
     plan.cues.findLastIndex((cue) => cue.start <= t),
   );
   const { start, end } = plan.cues[act];
-  const u = clamp((t - start) / (end - start));
-  shoot(act, u);
-  backdrop(act, u);
+  const time = t - start;
+  const underwater = act === 0 && time >= 1.4;
+  const shot = underwater ? "dive" : plan.cues[act].shot;
+  const u = clamp(underwater ? (time - 1.4) / (end - start - 1.4) : time / (act === 0 ? 1.4 : end - start));
+  shoot(shot, u, time);
+  backdrop(shot, u);
   st.ctx.drawImage(renderer.domElement, 0, 0, st.W, st.H);
-  finish(act);
-  lettering(t, act, u);
+  finish(shot);
+  if (shot === "send") belowSurface(u);
+  plunge(t);
+  transition(t);
+  lettering(t, act, shot, u);
 });

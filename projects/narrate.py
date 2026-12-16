@@ -1,4 +1,4 @@
-"""Read a project from stdin and synthesize its clips with a single offline model."""
+"""Write scene subtitles, optionally synthesizing the dialogue with VieNeu."""
 import json
 from pathlib import Path
 import sys
@@ -13,9 +13,12 @@ from vieneu_local import load_speaker
 def main():
     folder = Path(sys.argv[1])
     job = json.load(sys.stdin)
-    speaker = load_speaker()
+    speaker = None if job.get("captionsOnly") else load_speaker()
     subtitles = []
     for i, cue in enumerate(job["cues"], 1):
+        subtitles.append({**cue["subtitle"], "text": "\n".join(cue["lines"])})
+        if speaker is None:
+            continue
         np.random.seed(cue["seed"])
         samples = speaker.infer(
             cue.get("spoken", cue["text"]), voice=job["voice"], temperature=job["temperature"]
@@ -23,14 +26,13 @@ def main():
         if not samples.size or not np.isfinite(samples).all() or np.max(np.abs(samples)) < 0.001:
             raise ValueError(f"Invalid audio for scene {i}")
         duration = len(samples) / speaker.sample_rate / cue["tempo"]
-        available = cue["end"] - cue["start"]
+        available = cue["end"] - cue["start"] - cue.get("leadIn", 0)
         if duration > available:
             raise ValueError(
                 f"Scene {i} needs {duration:.2f}s but has {available:.2f}s. "
-                "Shorten the narration or increase the tempo."
+                "Extend the scene or adjust its narration and pause."
             )
         speaker.save(samples, str(folder / f"{i}.wav"))
-        subtitles.append({**cue["subtitle"], "text": "\n".join(cue["lines"])})
         print(f"Scene {i} of {len(job['cues'])} ready", flush=True)
 
     write_srt(subtitles, str(folder / "captions.srt"))

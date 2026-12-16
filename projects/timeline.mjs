@@ -7,12 +7,16 @@ export function timeline({ id, shots, events, bgm, mix, subtitleIn, lastSubtitle
     frame += Math.round(shot.seconds * fps);
     const end = frame / fps;
     const text = shot.lines.join(" ");
+    const leadIn = shot.leadIn ?? 0;
     const subtitle = {
-      start: start + subtitleIn,
-      end: end - (i === shots.length - 1 ? lastSubtitleOut : 0.06),
+      start: start + leadIn + subtitleIn,
+      end: end - (shot.subtitleOut ?? (i === shots.length - 1 ? lastSubtitleOut : 0.06)),
       text,
     };
-    return { ...shot, start, end, text, subtitle };
+    if (leadIn < 0 || !(start <= subtitle.start && subtitle.start < subtitle.end && subtitle.end <= end)) {
+      throw new Error(`Check speech and caption timing for scene ${i + 1} (${shot.title}).`);
+    }
+    return { ...shot, leadIn, start, end, text, subtitle };
   });
   return {
     cues,
