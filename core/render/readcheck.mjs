@@ -11,8 +11,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { isMain, pythonExecutable } from "../platform.mjs";
 import { startStaticServer, REPO_ROOT } from "./server.mjs";
-import { launchHeadlessBrowser, resolveTargetUrl } from "./browser.mjs";
+import { launchHeadlessBrowser, resolveTargetUrl, SCENE_TIMEOUT_MS } from "./browser.mjs";
 
 function overlapMetrics(a, b) {
   const ix0 = Math.max(a.x0, b.x0);
@@ -57,9 +58,9 @@ export async function runReadcheck({
 
       const extraQ = resolved.extraQuery ? `&${resolved.extraQuery}` : "";
       const url = `${srv.baseUrl}${resolved.urlPath}?aspect=${encodeURIComponent(aspect)}&capture=1${extraQ}`;
-      await page.goto(url, { waitUntil: "networkidle", timeout: 25000 });
+      await page.goto(url, { waitUntil: "networkidle", timeout: SCENE_TIMEOUT_MS });
       await page.waitForFunction(() => window.READY === true && typeof window.__EXPLAINER_READCHECK__ === "function", null, {
-        timeout: 12000,
+        timeout: SCENE_TIMEOUT_MS,
       });
 
       const dur = await page.evaluate(() => window.DUR || 12);
@@ -102,7 +103,7 @@ export async function runReadcheck({
 
         if (i === 1 || i === Math.floor(samples / 2) || i === samples - 1) {
           const p = path.join(tmpDir, `s_${i}.jpg`);
-          fs.writeFileSync(p, await page.screenshot({ type: "jpeg", quality: 75 }));
+          fs.writeFileSync(p, await page.screenshot({ type: "jpeg", quality: 75, timeout: SCENE_TIMEOUT_MS }));
           shotPaths.push(p);
         }
       }
@@ -151,11 +152,11 @@ stds = [float(a.std()) for a in arrs]
 diffs = [float(np.abs(arrs[i+1] - arrs[i]).mean()) for i in range(len(arrs)-1)] if len(arrs) > 1 else [10.0]
 print(json.dumps({"minStd": min(stds) if stds else 0.0, "maxDiff": max(diffs) if diffs else 0.0}))
 `;
-  const out = execFileSync("python3", ["-c", py, ...paths], { encoding: "utf-8" });
+  const out = execFileSync(pythonExecutable, ["-c", py, ...paths], { encoding: "utf-8" });
   return JSON.parse(out.trim());
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   if (!args.length) {
     console.error("Usage: node core/render/readcheck.mjs <style-or-html> [--aspect 16:9|9:16|both]");

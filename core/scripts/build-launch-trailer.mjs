@@ -17,6 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { pythonExecutable } from "../platform.mjs";
 import { renderExplainer } from "../render/render-video.mjs";
 import { launchHeadlessBrowser } from "../render/browser.mjs";
 import { encodePayloadBase64Url } from "../repo-ingest.mjs";
@@ -117,6 +118,8 @@ BEAT = 60.0 / 128.0            # 0.46875s per beat @ 128 BPM
 FINALE_SEC = 38 * BEAT         # 17.8125s -> 24.00s (6.19s luxurious 3D Finale!)
 
 def load_sf(size, weight=800):
+    if sys.platform == "win32":
+        return ImageFont.truetype("segoeuib.ttf" if weight >= 700 else "segoeui.ttf", size)
     f = ImageFont.truetype("/System/Library/Fonts/SFNS.ttf", size)
     try:
         f.set_variation_by_axes([100, min(96, max(17, size)), 400, weight])
@@ -125,14 +128,20 @@ def load_sf(size, weight=800):
     return f
 
 def load_serif_italic(size, bold=False):
+    if sys.platform == "win32":
+        return ImageFont.truetype("georgiaz.ttf" if bold else "georgiai.ttf", size)
     p = "/System/Library/Fonts/Supplemental/Georgia Bold Italic.ttf" if bold else "/System/Library/Fonts/Supplemental/Georgia Italic.ttf"
     return ImageFont.truetype(p, size)
 
 def load_arial(size, bold=False):
+    if sys.platform == "win32":
+        return ImageFont.truetype("arialbd.ttf" if bold else "arial.ttf", size)
     p = "/System/Library/Fonts/Supplemental/Arial Bold.ttf" if bold else "/System/Library/Fonts/Supplemental/Arial.ttf"
     return ImageFont.truetype(p, size)
 
 def load_mono(size):
+    if sys.platform == "win32":
+        return ImageFont.truetype("consola.ttf", size)
     return ImageFont.truetype("/System/Library/Fonts/SFNSMono.ttf", size)
 
 # ---------------------------------------------------------------------------
@@ -631,7 +640,7 @@ print("  ✓ 24.0s 16:9 'The Last Boring Explainer' Master Trailer built success
 `;
 
   fs.writeFileSync(pyScript, pyCode, "utf-8");
-  execFileSync("python3", [pyScript], { stdio: "inherit" });
+  execFileSync(pythonExecutable, ["-X", "utf8", pyScript], { stdio: "inherit" });
 }
 
 async function main() {

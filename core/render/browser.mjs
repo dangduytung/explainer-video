@@ -8,6 +8,9 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
+// Large embedded maps can take tens of seconds to decode and draw on the first frame.
+export const SCENE_TIMEOUT_MS = 60_000;
+
 export function findChromeExecutable() {
   if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
     return process.env.CHROME_PATH;
@@ -60,6 +63,8 @@ export async function launchHeadlessBrowser() {
       "--enable-webgl",
       "--ignore-gpu-blocklist",
       "--use-gl=angle",
+      // Large 2D paths can stall Windows GPU readback. Keep WebGL enabled for 3D.
+      ...(process.platform === "win32" ? ["--disable-accelerated-2d-canvas"] : []),
       "--font-render-hinting=none",
       "--hide-scrollbars",
       "--mute-audio",
