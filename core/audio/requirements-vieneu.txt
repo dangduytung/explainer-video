@@ -1,0 +1,3 @@
+vieneu==3.8.7
+# The ONNX engine calls Tokenizer.encode, which is absent in tokenizers 1.0.
+tokenizers==0.22.2

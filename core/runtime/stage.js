@@ -7,6 +7,25 @@
 import { clamp, lerp, noise2D, withAlpha, Easing } from "./motion.js";
 import { mountPlayerHUD } from "./player.js";
 
+const VI_FAMILY = '"Be Vietnam Pro", "Segoe UI", sans-serif';
+let vietnameseFonts;
+
+function loadVietnameseFonts() {
+  // Load the full Vietnamese fonts before measuring text or capturing frame zero.
+  const faces = [
+    ["Medium", "500", "normal"],
+    ["SemiBold", "600", "normal"],
+    ["Bold", "700", "normal"],
+    ["MediumItalic", "500", "italic"],
+  ];
+  vietnameseFonts ??= Promise.all(faces.map(async ([file, weight, style]) => {
+    const url = new URL(`./fonts/be-vietnam-pro/BeVietnamPro-${file}.ttf`, import.meta.url);
+    const face = new FontFace("Be Vietnam Pro", `url("${url.href}")`, { weight, style });
+    document.fonts.add(await face.load());
+  }));
+  return vietnameseFonts;
+}
+
 export const ASPECT_PRESETS = {
   "16:9": { width: 1920, height: 1080, safeX: 96, safeTop: 72, safeBottom: 92, isPortrait: false },
   "9:16": { width: 1080, height: 1920, safeX: 72, safeTop: 140, safeBottom: 220, isPortrait: true },
@@ -35,9 +54,15 @@ export class ExplainerStage {
       chapters: options.chapters || [],
       captions: options.captions || [],
       events: options.events || [],
+      narration: options.narration,
+      lang: options.lang,
+      voice: options.voice,
+      bgm: options.bgm,
       bg: options.bg || "#0B0F17",
     };
 
+    const language = options.lang || document.documentElement.lang;
+    this.fontFamily = /^vi(?:$|[-_])/i.test(language) ? VI_FAMILY : null;
     this.container = options.container || document.body;
     this._setupDOM();
     this._applyDimensions();
@@ -66,7 +91,7 @@ export class ExplainerStage {
     document.body.style.justifyContent = "center";
     document.body.style.width = "100vw";
     document.body.style.height = "100vh";
-    document.body.style.fontFamily =
+    document.body.style.fontFamily = this.fontFamily ||
       'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "PingFang SC", "Noto Sans SC", sans-serif';
 
     this.wrapper = document.createElement("div");
@@ -244,13 +269,13 @@ export class ExplainerStage {
    * Draw text AND automatically register its screen-space bounding box for readcheck QA.
    */
   drawText(text, x, y, opts = {}) {
-    const str = String(text ?? "");
+    const str = String(text ?? "").normalize("NFC");
     if (!str.trim()) return { width: 0, height: 0 };
 
     const {
       size = 36,
       weight = 700,
-      family = 'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif',
+      family = this.fontFamily || 'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif',
       style = "normal",
       color = "#FFFFFF",
       align = "left",
@@ -357,12 +382,12 @@ export class ExplainerStage {
    * Multi-line wrapped text helper with automatic readcheck registration per line.
    */
   drawParagraph(text, x, y, maxWidth, lineHeight, opts = {}) {
-    const words = String(text ?? "").split(/\s+/).filter(Boolean);
+    const words = String(text ?? "").normalize("NFC").split(/\s+/).filter(Boolean);
     if (!words.length) return 0;
     const {
       size = 32,
       weight = 600,
-      family = 'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif',
+      family = this.fontFamily || 'Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif',
       style = "normal",
     } = opts;
 
@@ -393,6 +418,7 @@ export class ExplainerStage {
    * Pill badge with label text.
    */
   drawChip(label, x, y, opts = {}) {
+    label = String(label ?? "").normalize("NFC");
     const {
       size = 20,
       weight = 700,
@@ -405,7 +431,7 @@ export class ExplainerStage {
       alpha = 1,
       dotColor = null,
       radius = 999,
-      family = 'Inter, -apple-system, "SF Pro Display", monospace, sans-serif',
+      family = this.fontFamily || 'Inter, -apple-system, "SF Pro Display", monospace, sans-serif',
     } = opts;
 
     const ctx = this.ctx;
@@ -476,8 +502,8 @@ export class ExplainerStage {
     const ctx = this.ctx;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.font = `700 ${size}px Inter, -apple-system, sans-serif`;
-    const text = active.text;
+    ctx.font = `700 ${size}px ${this.fontFamily || "Inter, -apple-system, sans-serif"}`;
+    const text = String(active.text ?? "").normalize("NFC");
     const maxW = this.safe.w - 48;
     const tw = Math.min(maxW, ctx.measureText(text).width);
     const padX = 28;
@@ -587,6 +613,14 @@ export class ExplainerStage {
   }
 
   start(renderCallback) {
+    if (this.fontFamily === VI_FAMILY) {
+      window.READY = false;
+      return loadVietnameseFonts().then(() => this._start(renderCallback));
+    }
+    this._start(renderCallback);
+  }
+
+  _start(renderCallback) {
     this.renderCallback = renderCallback;
     this.seekTo(0);
 

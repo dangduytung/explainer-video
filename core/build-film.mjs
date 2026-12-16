@@ -13,8 +13,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import { isMain, pythonExecutable } from "./platform.mjs";
 import { startStaticServer, REPO_ROOT } from "./render/server.mjs";
-import { launchHeadlessBrowser, resolveTargetUrl } from "./render/browser.mjs";
+import { launchHeadlessBrowser, resolveTargetUrl, SCENE_TIMEOUT_MS } from "./render/browser.mjs";
 import { runReadcheck } from "./render/readcheck.mjs";
 import { renderExplainer } from "./render/render-video.mjs";
 
@@ -48,8 +49,9 @@ export async function buildCompleteFilm({
       const extraQ = resolved.extraQuery ? `&${resolved.extraQuery}` : "";
       await page.goto(`${srv.baseUrl}${resolved.urlPath}?aspect=${encodeURIComponent(aspect)}&capture=1${extraQ}`, {
         waitUntil: "networkidle",
+        timeout: SCENE_TIMEOUT_MS,
       });
-      await page.waitForFunction(() => window.READY === true, null, { timeout: 12000 });
+      await page.waitForFunction(() => window.READY === true, null, { timeout: SCENE_TIMEOUT_MS });
       meta = await page.evaluate(() => ({
         ...(window.EXPLAINER_META || {}),
         duration: window.DUR || (window.EXPLAINER_META && window.EXPLAINER_META.duration) || 12,
@@ -67,21 +69,26 @@ export async function buildCompleteFilm({
       if (withVoice && meta.narration) {
         voiceWav = path.join(tmpWork, "voice.wav");
         const outSrt = outMp4 ? outMp4.replace(/\.mp4$/i, ".srt") : path.join(tmpWork, "captions.srt");
-        execFileSync(
-          "python3",
+        fs.mkdirSync(path.dirname(outSrt), { recursive: true });
+        const narration = execFileSync(
+          pythonExecutable,
           [
             path.join(REPO_ROOT, "core/audio/tts_align.py"),
             "--text",
             meta.narration,
             "--lang",
             meta.lang || "en",
+            ...(meta.voice ? ["--voice", meta.voice] : []),
             "--out-wav",
             voiceWav,
             "--out-srt",
             outSrt,
           ],
-          { stdio: "pipe" }
+          { encoding: "utf-8" }
         );
+        if (process.platform === "win32" && JSON.parse(narration).engine === "offline-fallback") {
+          console.warn("Edge TTS unavailable. The narration track is silent. Check your connection and voice settings.");
+        }
       }
 
       if (outMp4) {
@@ -102,7 +109,7 @@ export async function buildCompleteFilm({
         if (voiceWav && fs.existsSync(voiceWav)) {
           mixArgs.push("--voice", voiceWav);
         }
-        execFileSync("python3", mixArgs, { stdio: "pipe" });
+        execFileSync(pythonExecutable, mixArgs, { stdio: "pipe" });
       }
 
       const res = await renderExplainer({
@@ -126,7 +133,7 @@ export async function buildCompleteFilm({
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   if (!args.length || args.includes("--help")) {
     console.log(`Usage: node core/build-film.mjs <style-or-html> --out <film.mp4> [--aspect 16:9|9:16] [--fps 30] [--no-voice] [--webp <preview.webp>] [--poster <poster.webp>]`);
