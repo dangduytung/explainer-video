@@ -3,10 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { launchHeadlessBrowser, SCENE_TIMEOUT_MS } from "../../core/render/browser.mjs";
 import { REPO_ROOT, startStaticServer } from "../../core/render/server.mjs";
+import { edition } from "./timeline.mjs";
 
 const project = "001-tin-nhan-vuot-dai-duong";
 const output =
-  process.argv[2] ?? path.join(REPO_ROOT, "out", project, "facebook-youtube", "nhip-moi", "voice-studio");
+  process.argv[2] ?? path.join(REPO_ROOT, "out", project, "facebook-youtube", edition, "voice-studio");
 fs.mkdirSync(output, { recursive: true });
 const server = await startStaticServer({ rootDir: REPO_ROOT });
 let browser;

@@ -1,12 +1,16 @@
 import { timeline } from "../timeline.mjs";
 
+export const edition = "hai-chu";
+export const replyAt = 2.02; // Seconds after we reach the receiving phone.
+const lastShot = 4.1;
+
 const shots = [
   {
     shot: "send",
     title: "Gửi bằng Wi-Fi",
-    seconds: 3,
-    lines: ["Gửi bằng Wi-Fi, sao tin nhắn", "lại lặn xuống biển?"],
-    spoken: "Gửi bằng quai phai, sao tin nhắn lại lặn xuống biển?",
+    seconds: 3.9,
+    lines: ["Gửi bằng Wi-Fi, sao hai chữ này", "lại lặn xuống biển?"],
+    spoken: "Gửi bằng quai phai, sao hai chữ này lại lặn xuống biển?",
     seed: 307,
   },
   {
@@ -14,7 +18,7 @@ const shots = [
     title: "Chặng đầu",
     seconds: 2.8,
     leadIn: 0.12,
-    subtitleOut: 0.32,
+    subtitleOut: 0.55,
     lines: ["Wi-Fi chỉ đưa tin", "đến bộ phát."],
     spoken: "Quai phai chỉ đưa tin đến bộ phát.",
     seed: 308,
@@ -23,7 +27,7 @@ const shots = [
     shot: "district",
     title: "Dưới lòng đường",
     seconds: 4.5,
-    leadIn: 0.7,
+    leadIn: 0.4,
     subtitleOut: 0.84,
     lines: ["Tín hiệu theo cáp ngầm", "dưới phố ra bờ biển."],
     seed: 314,
@@ -31,44 +35,57 @@ const shots = [
   {
     shot: "cutaway",
     title: "Cáp quang biển",
-    seconds: 4,
-    leadIn: 0.22,
-    subtitleOut: 0.91,
-    lines: ["Còn để vượt biển,", "tin đi qua cáp quang."],
+    seconds: 4.2,
+    leadIn: 0.16,
+    subtitleOut: 0.66,
+    lines: ["Dưới lớp giáp thép là những", "sợi thủy tinh mảnh như tóc."],
     seed: 309,
   },
   {
     shot: "fiber",
     title: "Xung sáng",
-    seconds: 3.5,
+    seconds: 3.8,
     subtitleOut: 0.26,
-    lines: ["Trong sợi thủy tinh, tin nhắn", "đi dưới dạng xung sáng."],
+    lines: ["Hai chữ “Mẹ ơi!” được mã hóa", "thành những xung sáng."],
+    spoken: "Hai chữ mẹ ơi, được mã hóa thành những xung sáng.",
     seed: 310,
+  },
+  {
+    shot: "loss",
+    title: "Tín hiệu yếu dần",
+    seconds: 3.8,
+    splitAt: 1.94,
+    subtitleOut: 0.22,
+    lines: ["Nhưng ánh sáng yếu dần.", "Sao vượt nổi đại dương?"],
+    seed: 315,
   },
   {
     shot: "boost",
     title: "Bộ khuếch đại",
-    seconds: 3.5,
-    leadIn: 0.3,
-    subtitleOut: 0.54,
-    lines: ["Tín hiệu yếu dần?", "Đã có bộ khuếch đại."],
+    seconds: 3.9,
+    splitAt: 1.8,
+    leadIn: 0.1,
+    subtitleOut: 0.56,
+    lines: ["Cứ qua một bộ khuếch đại,", "tín hiệu lại mạnh lên."],
     seed: 311,
   },
   {
     shot: "atlas",
     title: "Vượt Đại Tây Dương",
-    seconds: 3.5,
-    leadIn: 0.54,
-    subtitleOut: 0.46,
-    lines: ["Vượt hàng nghìn cây số", "trong chớp mắt…"],
+    seconds: 3.4,
+    leadIn: 0.34,
+    subtitleOut: 0.34,
+    lines: ["Từ New York, tin nhắn", "đã tới Luân Đôn."],
     seed: 312,
   },
   {
     shot: "receive",
     title: "Tin nhắn đến",
-    seconds: 4.1,
-    lines: ["Chỉ để gửi hai chữ…", "“Mẹ ơi!”"],
-    spoken: "Chỉ để gửi hai chữ... Mẹ ơi!",
+    seconds: lastShot,
+    leadIn: 0.15,
+    subtitleOut: lastShot - replyAt,
+    lines: ["Mẹ cũng nhắn lại", "hai chữ…"],
+    spoken: "Mẹ cũng nhắn lại hai chữ.",
     seed: 313,
   },
 ];
@@ -84,6 +101,9 @@ const film = timeline({
 
 // The foley follows the edits even when a voice take changes a shot's length.
 export const shotsByName = Object.fromEntries(film.cues.map((cue) => [cue.shot, cue]));
+// The cut lands on the second question. The chime lands as the answer fades in.
+export const exitGlassAt = shotsByName.loss.splitAt / shotsByName.loss.seconds;
+export const amplifyAt = (shotsByName.boost.splitAt + 0.09) / shotsByName.boost.seconds;
 const at = (shot, seconds, sfx, gain) => ({ t: shotsByName[shot].start + seconds, sfx, gain });
 const during = (shot, fraction, sfx, gain) => at(shot, shotsByName[shot].seconds * fraction, sfx, gain);
 film.stage.events = [
@@ -105,15 +125,13 @@ film.stage.events = [
   during("fiber", 0.27, "data_tick", 0.12),
   during("fiber", 0.49, "data_tick", 0.12),
   during("fiber", 0.65, "data_tick", 0.11),
-  at("boost", 0.03, "sub_drop", 0.2),
-  during("boost", 0.62, "chime", 0.21),
+  during("loss", exitGlassAt, "sub_drop", 0.11),
+  during("boost", amplifyAt, "chime", 0.19),
   at("atlas", -0.33, "whoosh", 0.15),
   during("atlas", 0.24, "data_tick", 0.12),
   during("atlas", 0.78, "data_tick", 0.12),
   at("receive", 0.1, "pop", 0.21),
-  at("receive", 2.09, "pop", 0.17),
+  at("receive", replyAt + 0.07, "pop", 0.17),
 ];
 
-// Clear the spoken caption as the reply arrives on the screen.
-shotsByName.receive.subtitle.end = shotsByName.receive.start + 2.03;
 export default film;

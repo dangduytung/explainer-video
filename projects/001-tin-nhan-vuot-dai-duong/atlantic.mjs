@@ -1,14 +1,19 @@
+import { amplifyAt, exitGlassAt, replyAt, shotsByName } from "./timeline.mjs";
+
 // Stereo effects for the two dives, the race down the glass and the reply.
 // Event times use the video clock. mix_master adds the lead-in after this pass.
-export function atlantic({ duration, chapters }, offset) {
+export function atlantic({ duration }, offset) {
   const sr = 48000,
     frames = Math.round(sr * duration);
   const l = new Float32Array(frames),
     r = new Float32Array(frames);
-  const [, wifi, district, cable, light, amp, map, phone] = chapters.map((c) => c.start);
+  const { wifi, district, cutaway, fiber, loss, boost, atlas, receive } = shotsByName;
+  const [cable, light, map, phone] = [cutaway.start, fiber.start, atlas.start, receive.start];
+  const amp = loss.start + exitGlassAt * loss.seconds;
+  const gainTime = boost.start + amplifyAt * boost.seconds;
   // Anchor the travelling sounds to the same fractions as the camera and the pulse.
-  const streetTime = (fraction) => district + fraction * (cable - district);
-  const flightTime = (fraction) => light + fraction * (amp - light);
+  const streetTime = (fraction) => district.start + fraction * district.seconds;
+  const flightTime = (fraction) => light + fraction * fiber.seconds;
   const liftStart = streetTime(0.1);
   const liftEnd = streetTime(0.356);
   const shoreTime = streetTime(0.84);
@@ -37,15 +42,16 @@ export function atlantic({ duration, chapters }, offset) {
       low += 0.029 * (noise - low);
       mid += 0.13 * (noise - mid);
       hi += 0.52 * (noise - hi);
-      const dive = window(t, 1.03, wifi + 0.14, 0.39) + 0.75 * window(t, amp - 0.28, map + 0.18, 0.52);
+      const dive = window(t, 1.03, wifi.start + 0.14, 0.39) + 0.75 * window(t, amp - 0.28, map + 0.18, 0.52);
       const swell = pulse(t - 1.36, 0.22) + 0.63 * pulse(t - map + 0.16, 0.45);
-      const race = window(t, light - 0.37, amp + 0.09, 0.5);
+      const race = window(t, light - 0.37, amp + 0.09, 0.5) * (1 - 0.91 * clamp((t - loss.start) / 1.3));
       const passing = pulse(t - pulses[0], 0.22) + pulse(t - pulses[1], 0.22) + pulse(t - pulses[2], 0.25);
       const rush =
         pulse(t - cable, 0.21) + pulse(t - light, 0.2) + pulse(t - amp, 0.17) + pulse(t - phone + 0.17, 0.3);
       const lift = window(t, liftStart - 0.08, liftEnd + 0.12, 0.35);
       const coast = pulse(t - shoreTime, 0.42);
-      channel[i] += (low - bass) * (0.09 * lift + 0.08 * coast) + (mid - low) * (0.013 * lift + 0.024 * coast);
+      channel[i] +=
+        (low - bass) * (0.09 * lift + 0.08 * coast) + (mid - low) * (0.013 * lift + 0.024 * coast);
       channel[i] += (low - bass) * (0.114 * dive + 0.156 * swell + 0.07 * race + 0.074 * rush);
       channel[i] += (mid - low) * (0.047 * swell + 0.038 * rush + 0.015 * race + 0.029 * passing);
       channel[i] +=
@@ -82,7 +88,7 @@ export function atlantic({ duration, chapters }, offset) {
     }
   }
   // A short, descending pitch and matching pan for each pulse passing the lens.
-  for (const [i, t] of [...pulses, amp - 0.12].entries()) {
+  for (const [i, t] of pulses.entries()) {
     const x = i % 2 ? 0.88 : 0.12;
     note(t - 0.2, 0.53, 411 + i * 42, 0.016, 3.1, x, -0.74, 1 - 2 * x);
     note(t - 0.2, 0.38, 822 + i * 84, 0.006, 4.2, x, -0.52, 1 - 2 * x);
@@ -93,20 +99,24 @@ export function atlantic({ duration, chapters }, offset) {
   note(streetTime(0.43), 0.64, 392, 0.021, 6.8, 0.23, 0.08, 0.38);
   note(streetTime(0.723), 0.63, 587.33, 0.021, 6.2, 0.58, 0.09, 0.32);
   note(amp + 0.38, 2.2, 66, 0.026, 0.82, 0.52, 0.16);
+  // Repeat the note at the exit with a brighter harmonic and a rightward pan.
+  note(boost.start + 0.08, 0.66, 330, 0.013, 3, 0.24, -0.16, 0.17);
+  note(gainTime, 1.18, 330, 0.031, 3.6, 0.5, 0.5, 0.38);
+  note(gainTime + 0.055, 0.94, 660, 0.017, 4.1, 0.52, 0.5, 0.36);
   note(map - 0.35, 0.92, 114, 0.048, 2.8, 0.42, 1.14);
   // A rising two-note alert resolves into three lower, softer bell tones.
   for (const [dt, hz, g] of [
     [0.23, 659, 0.052],
     [0.36, 988, 0.053],
-    [2.14, 784, 0.077],
-    [2.28, 1046.5, 0.066],
-    [2.54, 523.25, 0.05],
+    [replyAt + 0.12, 784, 0.077],
+    [replyAt + 0.26, 1046.5, 0.066],
+    [replyAt + 0.52, 523.25, 0.05],
   ]) {
     note(phone + dt, 1.38, hz, g, 4.1, 0.49);
     note(phone + dt, 1.07, hz * 1.501, g * 0.22, 6.2, 0.66);
   }
-  note(phone + 2.32, 1.72, 261.625, 0.046, 1.7, 0.46);
-  note(phone + 2.34, 1.72, 392, 0.028, 2, 0.54);
+  note(phone + replyAt + 0.3, 1.72, 261.625, 0.046, 1.7, 0.46);
+  note(phone + replyAt + 0.32, 1.72, 392, 0.028, 2, 0.54);
   const pcm = Buffer.alloc(frames * 4),
     skip = Math.round(sr * offset);
   const convert = (v) => Math.round(32767 * Math.tanh(v));

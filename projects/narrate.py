@@ -16,7 +16,10 @@ def main():
     speaker = None if job.get("captionsOnly") else load_speaker()
     subtitles = []
     for i, cue in enumerate(job["cues"], 1):
-        subtitles.append({**cue["subtitle"], "text": "\n".join(cue["lines"])})
+        if cue.get("splitAt") is not None:
+            subtitles.extend(cue["captions"])
+        else:
+            subtitles.append({**cue["subtitle"], "text": "\n".join(cue["lines"])})
         if speaker is None:
             continue
         np.random.seed(cue["seed"])

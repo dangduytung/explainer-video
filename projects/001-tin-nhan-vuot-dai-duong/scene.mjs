@@ -2,13 +2,12 @@ import * as THREE from "three";
 import { ExplainerStage } from "/core/runtime/stage.js";
 import { TAU, clamp, createRng, noise2D, smoothstep } from "/core/runtime/motion.js";
 
-import plan, { shotsByName } from "./timeline.mjs";
+import plan, { amplifyAt, exitGlassAt, shotsByName } from "./timeline.mjs";
 import { makeDevices } from "./devices.mjs";
 import { makeFiber } from "./fiber.mjs";
 import { makeHarbour } from "./harbour.mjs";
 import { makeDistrict } from "./district.mjs";
 
-const { captions } = plan.stage;
 const cover = new URLSearchParams(location.search).get("cover") === "1";
 const st = new ExplainerStage({ ...plan.stage, title: document.title, bg: "#142235" });
 
@@ -463,13 +462,20 @@ const fibers = filaments.map((color, i) => {
   });
   const path = new THREE.CatmullRomCurve3(points);
   const r = i === 1 ? 0.049 : 0.037;
-  tube(cable, paint(color, 0.2, 0.21, { emissive: color, emissiveIntensity: 0.15 }), path, r, 96, 12);
-  if (i !== 1 && i !== 8) return { path };
+  const strand = tube(
+    cable,
+    paint(color, 0.2, 0.21, { emissive: color, emissiveIntensity: 0.15 }),
+    path,
+    r,
+    96,
+    12,
+  );
+  if (i !== 1) return { path, strand };
   const pulse = tube(cable, ink(0xfff7c9), path, r + 0.004, 96, 12);
   const head = bead(cable, signal, r * 1.44);
   glint(head, 0xffb740, 0.57).material.depthTest = false;
-  if (i === 1) glint(head, 0xffdd8c, 0.324).material.depthTest = false;
-  return { path, pulse, head };
+  glint(head, 0xffdd8c, 0.324).material.depthTest = false;
+  return { path, strand, pulse, head };
 });
 function openCable(u, p) {
   jacket.position.x = 0.46 + 1.55 * smoothstep(0, 0.53, u);
@@ -483,16 +489,16 @@ function openCable(u, p) {
     "ZYX",
   );
   cable.position.set(p ? 0.08 : 0.46 + 0.29 * turn, 0, 0);
-  fibers.forEach(({ path, pulse, head }, i) => {
+  const isolate = smoothstep(0.29, 0.48, u);
+  fibers.forEach(({ path, strand, pulse, head }, i) => {
+    strand.material.emissiveIntensity = 0.15 + (i === 1 ? 1.06 : -0.14) * isolate;
+    strand.material.color.setHex(filaments[i]).multiplyScalar(i === 1 ? 1 : 1 - 0.66 * isolate);
     if (!pulse) return;
-    const f =
-      i === 1 && u >= 0.64
-        ? 0.041 + (0.9258 * (1 - smoothstep(0.5, 1, u))) / (1 - smoothstep(0.5, 1, 0.64))
-        : 1 - ((u * 2.38 + (i === 1 ? 0.51 : 0.39)) % 1);
+    const f = 0.041 + 0.93 * (1 - smoothstep(0.29, 0.86, u));
     const seg = Math.round(f * 96);
     pulse.geometry.setDrawRange(seg * 72, Math.min(5, 96 - seg) * 72);
     head.position.copy(path.getPointAt(f));
-    head.visible = f > 0.012;
+    head.visible = u > 0.29;
   });
 }
 
@@ -658,23 +664,41 @@ for (let i = 0; i <= 26; i++) {
   pulseTrack.push(V(x, y, z + 0.15));
 }
 const through = new THREE.CatmullRomCurve3(pulseTrack);
-const spark = bead(repeater, signal, 0.045);
-glint(spark, 0xffb448, 0.54);
-const streak = tube(repeater, ink(0xffcb76), through, 0.018, 240);
-function amplify(u) {
-  // Follow a single pulse. Its centre crossing triggers the chime.
-  const offset = u < 0.62 ? (u - 0.62) / 1.24 : (u - 0.62) / 0.76;
-  const progress = 0.5 + offset * (0.31 + 0.69 * (2 * offset) ** 2);
-  const power = 0.49 + 1.14 * smoothstep(0.48, 0.52, progress);
+// Show the optical path through the opaque end caps, like the cut shell above.
+const optics = group(repeater);
+const overlay = { transparent: true, depthTest: false, depthWrite: false, fog: false };
+const spark = bead(optics, ink(0xfff3b5, overlay), 0.08);
+const halo = glint(spark, 0xff9c26, 0.99);
+halo.material.depthTest = false;
+const streak = tube(optics, ink(0xffca65, overlay), through, 0.027, 480);
+const afterglow = tube(optics, ink(0xff9236, overlay), through, 0.073, 480);
+afterglow.renderOrder = 2;
+streak.renderOrder = 3;
+spark.renderOrder = 4;
+const reflection = add(optics, new THREE.PointLight(0xffb148, 0, 1.8));
+function amplify(phase, distance) {
+  const approach = clamp(1 + phase);
+  const out = clamp((phase - amplifyAt) / (1 - amplifyAt));
+  // Keep the pulse in frame on the far side instead of accelerating it offscreen.
+  const progress = 0.037 + 0.268 * approach + 0.195 * clamp(phase / amplifyAt) + 0.32 * out;
+  const gain = smoothstep(amplifyAt - 0.05, amplifyAt + 0.055, phase);
+  const flash = Math.exp(-(((phase - amplifyAt) / 0.058) ** 2));
   spark.position.copy(through.getPointAt(progress));
-  spark.scale.setScalar(0.064 * power);
-  const segment = Math.round(progress * 240);
-  const first = Math.max(0, segment - Math.ceil(power * 9));
+  // Project a small core and a soft halo even as the camera pulls back.
+  spark.scale.setScalar(distance * (0.0046 + 0.0052 * gain + 0.0025 * flash));
+  spark.material.color.setRGB(1, 0.59 + gain * 0.4, 0.09 + gain * 0.75);
+  halo.material.opacity = 0.45 + 0.55 * gain;
+  const segment = Math.round(progress * 480);
+  const first = Math.max(0, segment - Math.round(7 + gain * 48));
   streak.geometry.setDrawRange(first * 48, (segment - first) * 48);
-  streak.material.color.setRGB(power, power * 0.68, power * 0.25);
-  const flash = Math.exp(-(((progress - 0.504) * 27) ** 2));
-  lamp.emissiveIntensity = 0.55 + flash * 2.2;
-  underLight.intensity = 0.095 + flash * 1.48;
+  afterglow.geometry.setDrawRange(first * 48, (segment - first) * 48);
+  streak.material.opacity = 0.46 + gain * 0.54;
+  afterglow.material.opacity = 0.06 + gain * 0.28;
+  reflection.position.copy(spark.position);
+  reflection.position.y += 0.22;
+  reflection.intensity = 0.072 + gain * 1.4;
+  lamp.emissiveIntensity = 0.06 + flash * 1.8;
+  underLight.intensity = 0.02 + flash * 1.18;
 }
 const underLight = add(repeater, new THREE.PointLight(0xffab57, 0.1, 1.18), 0, 0.15, 0.63);
 add(repeater, new THREE.PointLight(0x81d5ff, 0.41, 2.25), -0.74, 0.3, 1.05);
@@ -767,7 +791,8 @@ function shoot(shot, u, time, openingCable = false) {
   planet.visible = shot === "atlas";
   district.city.visible = shot === "district";
   cable.visible = shot === "cutaway";
-  deep.visible = shot === "boost" || shot === "dive";
+  optics.visible = shot === "approach" || shot === "boost";
+  deep.visible = optics.visible || shot === "dive";
   swimmer.visible = shot === "dive";
   scene.fog = deep.visible ? waterFog : null;
   key.castShadow = deep.visible || cable.visible || district.city.visible || shot === "wifi";
@@ -808,15 +833,14 @@ function shoot(shot, u, time, openingCable = false) {
       camera.rotateZ(p ? 0.67 - 0.37 * u : 0.18 - 0.29 * u);
       silt.position.set(0.3 * u, 0.8 * u, 0);
       swimmer.position.copy(cableRun.getPointAt(0.76 - 0.754 * u)).add(V(0, 0.13, 0.07));
-      spark.visible = streak.visible = false;
       lamp.emissiveIntensity = 0.42;
       underLight.intensity = 0.04;
       waterFog.density = 0.64 / d;
       break;
     }
     case "wifi": {
-      const push = smoothstep(0.75, 1.03, u);
-      frame((p ? 17.65 : 10.75) - 1.16 * ease, W * (p ? 0.455 : 0.5), H * (p ? 0.428 : 0.495), 35);
+      const push = smoothstep(0.79, 1.03, u);
+      frame((p ? 17.65 : 10.75) - 1.16 * ease, W * (p ? 0.455 : 0.5), H * (p ? 0.409 : 0.495), 35);
       dolly(devices.signal.getWorldPosition(V()), 1.22, push, V(-0.66, 0.22, 0.71));
       break;
     }
@@ -853,27 +877,40 @@ function shoot(shot, u, time, openingCable = false) {
       break;
     }
     case "fiber":
+    case "fade":
       frame(1, W * (p ? 0.472 : 0.5), H * (p ? 0.452 : 0.47), p ? 87 : 66);
       break;
+    case "approach":
     case "boost": {
-      const lift = smoothstep(0.793, 1.055, u);
-      const enter = 1 - smoothstep(-0.036, 0.189, u);
-      const d = (p ? 20.5 - 4.1 * ease : 10.42 - 2.58 * ease) * (1 + 1.42 * lift) * (1 - 0.76 * enter);
-      const az = 0.48 - 0.73 * ease - enter * 0.74,
-        el = 0.17 + 0.184 * u + 1.17 * lift;
-      frame(d, W * (p ? 0.47 : 0.5), H * (p ? 0.44 : 0.514));
-      const x = -1.48 * enter;
+      // One continuous tracking shot from the dim incoming strand to the bright exit.
+      const phase = shot === "approach" ? u - 1 : u;
+      const follow = clamp(phase + 1);
+      const centre = smoothstep(-0.15, amplifyAt - 0.05, phase);
+      const exit = smoothstep(amplifyAt + 0.034, 1.06, phase);
+      const lift = smoothstep(0.89, 1.06, phase);
+      const d =
+        (p
+          ? 5.2 + 7.2 * follow + 4.5 * centre + 2.8 * exit
+          : 4.1 + 3.3 * follow + 1.3 * centre + 1.9 * exit) *
+        (1 + 1.21 * lift);
+      const az = 0.19 - 0.24 * centre - 0.16 * exit;
+      const el = 0.6 - 0.37 * follow + 0.09 * exit + 1.18 * lift;
+      frame(d, W * (p ? 0.47 : 0.5), H * (p ? 0.445 : 0.51));
+      const x = -7.58 + 5.11 * follow + 2.47 * centre + 2.9 * exit;
+      const y = -0.83 + 0.45 * smoothstep(-0.5, 0.33, phase) - 0.34 * exit;
       camera.position.set(
         x + d * Math.sin(az) * Math.cos(el),
-        d * Math.sin(el) - 0.36,
+        d * Math.sin(el) + y,
         d * Math.cos(az) * Math.cos(el),
       );
-      camera.lookAt(x, -0.36, 0);
-      if (p) camera.rotateZ(-0.53 - 0.16 * ease);
-      silt.position.set(0.74 * u, u * 0.42, 0);
-      spark.visible = streak.visible = true;
-      amplify(u);
-      waterFog.density = ((p ? 0.51 : 0.57) + 1.42 * lift) / d;
+      camera.lookAt(x, y, 0);
+      camera.rotateZ(p ? -0.52 - 0.13 * centre : -0.035 - 0.08 * exit);
+      silt.position.set(0.74 * phase, phase * 0.42, 0);
+      rim.position.x = 3.2 - 2.6 * phase;
+      key.intensity = 2.9;
+      scene.environmentIntensity = 0.32;
+      amplify(phase, d);
+      waterFog.density = (0.53 + 1.42 * lift) / d;
       break;
     }
     case "atlas": {
@@ -891,7 +928,10 @@ function shoot(shot, u, time, openingCable = false) {
       break;
     }
   }
-  fiber(shot === "fiber", u);
+  const glassTime = shotsByName.fiber.seconds;
+  const fadeTime = shotsByName.loss.seconds * exitGlassAt;
+  const elapsed = shot === "fade" ? glassTime + u * fadeTime : time;
+  fiber(shot === "fiber" || shot === "fade", elapsed / (glassTime + fadeTime), shot === "fade" ? u : 0);
   renderer.render(scene, camera);
 }
 
@@ -995,7 +1035,6 @@ function transition(t) {
     ["district", 0.116, "#ffc866", 0.41],
     ["cutaway", 0.138, "#ffcd74", 0.44],
     ["fiber", 0.152, "#ffae42", 0.72],
-    ["boost", 0.141, "#ffbe54", 0.56],
     ["atlas", 0.219, "#103749", 0.97],
     ["receive", 0.192, "#ffd497", 0.63],
   ];
@@ -1126,12 +1165,6 @@ function lettering(t, act, shot, u) {
       );
       break;
     }
-    case "dive":
-      type("Cáp quang biển", cx, p ? s.top + 156 : s.top + 88, p ? 74 : 68, {
-        role: "headline",
-        alpha: smoothstep(0.16, 0.39, u),
-      });
-      break;
     case "wifi":
       leader(
         "Bộ phát Wi-Fi",
@@ -1154,21 +1187,26 @@ function lettering(t, act, shot, u) {
       break;
     case "cutaway": {
       // Let the eye travel from the steel sleeve to the much smaller glass core.
-      const steelLabel = smoothstep(0.117, 0.192, u) * (1 - smoothstep(0.442, 0.548, u));
-      const fiberLabel = smoothstep(0.35, 0.422, u) * (1 - smoothstep(0.716, 0.79, u));
+      type("Cáp quang biển", p ? W * 0.39 : s.left + 30, s.top + (p ? 92 : 69), p ? 71 : 67, {
+        ...heading,
+        color: "#ffda92",
+        alpha: smoothstep(0.048, 0.136, u) * (1 - smoothstep(0.38, 0.51, u)),
+      });
+      const steelLabel = smoothstep(0.116, 0.17, u) * (1 - smoothstep(0.329, 0.397, u));
+      const fiberLabel = smoothstep(0.365, 0.44, u) * (1 - smoothstep(0.708, 0.766, u));
       leader(
-        "Mảnh như sợi tóc",
-        cable.localToWorld(fibers[p ? 8 : 1].path.getPointAt(p ? 0.075 : 0.102)),
-        W * (p ? 0.562 : 0.207),
-        H * (p ? 0.631 : 0.321),
-        W * (p ? 0.71 : 0.32),
+        "Sợi thủy tinh",
+        cable.localToWorld(fibers[1].path.getPointAt(p ? 0.051 : 0.102)),
+        W * (p ? 0.63 : 0.207),
+        H * (p ? 0.565 : 0.321),
+        W * (p ? 0.48 : 0.32),
         fiberLabel,
       );
       leader(
         "Giáp thép",
         armor.localToWorld(V(0.31, 0.53, 0.77)),
         W * (p ? 0.226 : 0.68),
-        H * (p ? 0.231 : 0.184),
+        H * (p ? 0.265 : 0.184),
         W * (p ? 0.345 : 0.256),
         steelLabel,
       );
@@ -1185,20 +1223,21 @@ function lettering(t, act, shot, u) {
       leader(
         "Bộ khuếch đại",
         repeater.localToWorld(V(-0.17, 0.516, 0.232)),
-        W * (p ? 0.415 : 0.495),
-        H * (p ? 0.264 : 0.239),
+        W * (p ? 0.37 : 0.495),
+        H * (p ? 0.227 : 0.205),
         s.w * 0.74,
-        smoothstep(0.13, 0.3, u) * (1 - smoothstep(0.76, 0.88, u)),
+        smoothstep(0.186, 0.312, u) * (1 - smoothstep(0.602, 0.705, u)),
       );
       break;
     case "atlas": {
       const show = smoothstep(0.08, 0.223, u) * (1 - smoothstep(0.774, 0.88, u));
-      type("ĐẠI TÂY DƯƠNG", cx, H * (p ? 0.485 : 0.532), p ? 30 : 29, {
-        weight: 600,
-        letterSpacing: 5,
-        color: "#d7f1ff",
-        alpha: 0.9 * show,
-      });
+      if (!p)
+        type("ĐẠI TÂY DƯƠNG", cx, H * 0.532, 29, {
+          weight: 600,
+          letterSpacing: 5,
+          color: "#d7f1ff",
+          alpha: 0.9 * show,
+        });
       leader(
         "New York",
         hubs[0].getWorldPosition(V()),
@@ -1248,7 +1287,8 @@ function lettering(t, act, shot, u) {
     }
   }
   if (cover) return;
-  const cue = captions[act];
+  const { captions, lines: fullLines } = plan.cues[act];
+  const cue = captions.find((c) => t >= c.start && t < c.end);
   const ctx = st.ctx;
   // Leave room for platform controls along the right and the bottom of vertical video.
   const bottom = p ? Math.min(s.bottom, H * 0.735) : s.bottom - 20;
@@ -1265,15 +1305,15 @@ function lettering(t, act, shot, u) {
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
-  if (t >= cue.start && t < cue.end) {
-    const lines = p ? plan.cues[act].lines : [cue.text];
+  if (cue) {
+    const lines = p && captions.length === 1 ? fullLines : [cue.text];
     const alpha = smoothstep(cue.start, cue.start + 0.13, t) * (1 - smoothstep(cue.end - 0.12, cue.end, t));
     lines.forEach((line, i) =>
       type(line, cx, bottom - (lines.length - 1 - i) * 73, p ? 55 : 48, {
         alpha,
         weight: p ? 700 : 600,
         maxWidth: p ? Math.min(826, s.w) : s.w - 32,
-        color: p && i === 1 ? "#ffda92" : "#f7f9fc",
+        color: (p && i === 1) || cue === captions[1] ? "#ffda92" : "#f7f9fc",
         role: "caption",
         strokeColor: "#06111ebe",
         strokeWidth: p ? 4 : 2,
@@ -1346,8 +1386,13 @@ st.start((t) => {
   const { start, end } = plan.cues[act];
   const time = t - start;
   const underwater = act === 0 && time >= 1.4;
-  const shot = underwater ? "dive" : plan.cues[act].shot;
-  const u = clamp(underwater ? (time - 1.4) / (end - start - 1.4) : time / (act === 0 ? 1.4 : end - start));
+  let shot = underwater ? "dive" : plan.cues[act].shot;
+  let u = clamp(underwater ? (time - 1.4) / (end - start - 1.4) : time / (act === 0 ? 1.4 : end - start));
+  if (shot === "loss") {
+    // The cut back to the seabed falls in the pause before the second question.
+    shot = u < exitGlassAt ? "fade" : "approach";
+    u = u < exitGlassAt ? u / exitGlassAt : (u - exitGlassAt) / (1 - exitGlassAt);
+  }
   shoot(shot, u, time);
   backdrop(shot, u);
   st.ctx.drawImage(renderer.domElement, 0, 0, st.W, st.H);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { smoothstep, TAU, createRng } from "/core/runtime/motion.js";
+import { replyAt } from "./timeline.mjs";
 
 function roundRect(w, h, r) {
   const x = w / 2,
@@ -108,7 +109,7 @@ function screenArt(c, paper, family, receiver, time, angle) {
   for (let i = 0; i < 3; i++) rect(w - 95 + i * 16, 137, 9, 9, 5, "white");
   rect(35, 213, 650, 2, 1, "#ffffff35");
   const arrival = smoothstep(receiver ? 0.07 : 0.18, receiver ? 0.38 : 0.48, time);
-  const reply = receiver ? smoothstep(2.02, 2.32, time) : 0;
+  const reply = receiver ? smoothstep(replyAt, replyAt + 0.3, time) : 0;
   function bubble(x, y, s, text, right) {
     if (s <= 0) return;
     c.save();
@@ -138,7 +139,7 @@ function screenArt(c, paper, family, receiver, time, angle) {
     for (let i = 0; i < 3; i++) rect(517 + i * 45, 871 - 8 * Math.sin(time * 10 - i), 23, 23, 12, "white");
     c.restore();
     bubble(458, 889, reply, "Mẹ đây!", true);
-    const reaction = smoothstep(2.85, 3.24, time);
+    const reaction = smoothstep(replyAt + 0.83, replyAt + 1.22, time);
     if (reaction > 0) {
       c.save();
       const scale = reaction + 0.21 * Math.sin(reaction * Math.PI);
@@ -287,7 +288,8 @@ export function makeDevices({
     socket.rotation.z = side * -0.18;
     bead(socket, alloy, 0.122);
     shell(socket, 0.118, 1.68, 0.083, 0.054, 0.023, white).position.y = 0.91;
-    for (let i = 0; i < 10; i++) box(router, glass, 0.036, 0.016, 0.65, side * (1.04 + 0.045 * i), 0.27, -0.14);
+    for (let i = 0; i < 10; i++)
+      box(router, glass, 0.036, 0.016, 0.65, side * (1.04 + 0.045 * i), 0.27, -0.14);
   }
   const led = ink(0x4be9c1);
   for (let j = 0; j < 5; j++) {

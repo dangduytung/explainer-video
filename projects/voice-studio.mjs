@@ -2,13 +2,34 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import util from "node:util";
 
-// Only the audio command reads credentials. No profile IDs or keys in scene HTML.
-export async function studioTakes(cues, speed, cache) {
-  const { OMNIVOICE_URL: url, OMNIVOICE_API_KEY: key, OMNIVOICE_PROFILE_ID: profile } = process.env;
+// Keep the channel's voice separate from the defaults of the service owner.
+// Only the audio command reads this file. Never load unrelated settings into process.env.
+export function studioSettings(env = process.env, root = fileURLToPath(new URL("../", import.meta.url))) {
+  const read = (file) => {
+    if (!util.parseEnv)
+      throw new Error("Update Node.js to a version with util.parseEnv for local voice settings.");
+    return util.parseEnv(fs.readFileSync(file, "utf8"));
+  };
+  const localFile = path.join(root, ".env");
+  const local = fs.existsSync(localFile) ? read(localFile) : {};
+  const sharedFile = env.EXPLAINER_VOICE_ENV || local.EXPLAINER_VOICE_ENV;
+  // Resolve URL and key as a pair so an override cannot send a shared key to another host.
+  const useShared = sharedFile && !env.OMNIVOICE_URL && !env.OMNIVOICE_API_KEY;
+  const service = useShared ? read(path.resolve(root, sharedFile)) : env;
+  const { OMNIVOICE_URL: url, OMNIVOICE_API_KEY: key } = service;
+  const profile =
+    env.EXPLAINER_VOICE_PROFILE_ID || local.EXPLAINER_VOICE_PROFILE_ID || service.OMNIVOICE_PROFILE_ID;
   if (!url || !key || !profile) {
-    throw new Error("Set OMNIVOICE_URL, OMNIVOICE_API_KEY and OMNIVOICE_PROFILE_ID. See projects/README.md.");
+    throw new Error("Missing Voice Studio URL, key or profile. See projects/README.md.");
   }
+  return { url, key, profile };
+}
+
+export async function studioTakes(cues, speed, cache) {
+  const { url, key, profile } = studioSettings();
   fs.mkdirSync(cache, { recursive: true });
   const takes = [];
   for (const [i, cue] of cues.entries()) {

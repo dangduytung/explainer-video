@@ -12,16 +12,18 @@ import { studioTakes } from "./voice-studio.mjs";
 const projects = new Map([
   ["001", "001-tin-nhan-vuot-dai-duong"],
   ["002", "002-bien-va-mua"],
+  ["003", "003-mat-trang-tu-quay"],
 ]);
 
 const [id, requested, ...extra] = process.argv.slice(2);
 const project = projects.get(id);
-const preset = requested ?? (id === "001" ? "voice-studio" : "hai-dang");
+const preset = requested ?? (id === "002" ? "hai-dang" : "voice-studio");
 const studio = preset === "voice-studio";
 const female = preset === "quynh-anh";
-if (!project || extra.length || (preset !== "hai-dang" && !(id === "001" && (female || studio)))) {
+const supported = id === "003" ? studio : preset === "hai-dang" || (id === "001" && (female || studio));
+if (!project || extra.length || !supported) {
   console.error(
-    "Usage: node projects/audio.mjs 001 [voice-studio|hai-dang|quynh-anh]  or  node projects/audio.mjs 002",
+    "Usage: node projects/audio.mjs 001 [voice-studio|hai-dang|quynh-anh] | 002 | 003 [voice-studio]",
   );
   process.exit(1);
 }
@@ -30,12 +32,12 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const python = path.join(root, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
 if (!studio && !fs.existsSync(python)) throw new Error("Set up VieNeu first. See docs/ARCHITECTURE.md.");
 
-const { default: plan } = await import(`./${project}/timeline.mjs`);
+const { default: plan, edition } = await import(`./${project}/timeline.mjs`);
 const { mix, stage } = plan;
 const { duration } = stage;
 const voice = female ? "Quỳnh Anh" : stage.voice;
 const cues = plan.cues.map((cue) => ({ ...cue, tempo: (female ? cue.quynhAnhTempo : cue.tempo) ?? 1 }));
-const output = path.join(root, "out", project, id === "001" ? "facebook-youtube/nhip-moi" : "", preset);
+const output = path.join(root, "out", project, ...(edition ? ["facebook-youtube", edition] : []), preset);
 const voiceOffset = studio ? 0.08 : 0.25;
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-speech-"));
 const clip = (name) => path.join(temp, name);
@@ -47,7 +49,8 @@ function ffmpeg(args, input) {
 try {
   if (studio) {
     // A cut or a pause can move without having to record the voice again.
-    const cache = path.join(root, "out", project, "wifi", preset, "takes");
+    const cache =
+      id === "001" ? path.join(root, "out", project, "wifi", preset, "takes") : path.join(output, "takes");
     const takes = await studioTakes(cues, mix.studioSpeed, cache);
     for (const [i, take] of takes.entries()) {
       const available = cues[i].end - cues[i].start - voiceOffset - cues[i].leadIn;
@@ -91,7 +94,19 @@ try {
     speech,
   ]);
 
-  if (mix.shore || mix.atlantic) {
+  // Keep the standalone narration on the same clock as the mastered video.
+  if (studio) {
+    ffmpeg([
+      "-i",
+      speech,
+      "-af",
+      `adelay=${Math.round(voiceOffset * 1000)}:all=1,atrim=duration=${duration}`,
+      clip("narration.wav"),
+    ]);
+  }
+
+  if (mix.shore || mix.atlantic || mix.score) {
+    const soundtrack = mix.score ? (await import(`./${project}/score.mjs`)).score : atlantic;
     const ambience = clip("ambience.wav");
     const ambientEnd = duration - (mix.shore ? 0.74 : voiceOffset);
     ffmpeg(
@@ -108,7 +123,7 @@ try {
         ...stereo,
         ambience,
       ],
-      mix.shore ? shore(duration) : atlantic(stage, voiceOffset),
+      mix.shore ? shore(duration) : soundtrack(stage, voiceOffset),
     );
     speech = ambience;
   }
@@ -145,7 +160,9 @@ try {
     clip("mix.wav"),
   ]);
   fs.mkdirSync(output, { recursive: true });
-  for (const name of ["mix.wav", "captions.srt"]) fs.copyFileSync(clip(name), path.join(output, name));
+  const files = ["mix.wav", "captions.srt"];
+  if (studio) files.push("narration.wav");
+  for (const name of files) fs.copyFileSync(clip(name), path.join(output, name));
   console.log(`Wrote ${duration}s of audio and subtitles to ${output}`);
 } finally {
   fs.rmSync(temp, { recursive: true, force: true });
