@@ -7,11 +7,50 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { isMain } from "../platform.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, "../..");
+
+export function isDirectCliRun(importMetaUrl) {
+  if (!process.argv[1]) return false;
+  const selfAbs = path.resolve(fileURLToPath(importMetaUrl));
+  const argAbs = path.resolve(process.argv[1]);
+  try {
+    return fs.realpathSync(selfAbs) === fs.realpathSync(argAbs);
+  } catch {
+    return process.platform === "win32"
+      ? selfAbs.toLowerCase() === argAbs.toLowerCase()
+      : selfAbs === argAbs;
+  }
+}
+
+let cachedPythonAll = null;
+let cachedPythonImaging = null;
+
+export function resolvePythonBin({ imaging = false } = {}) {
+  const envBin = process.env.EXPLAINER_PYTHON || process.env.PYTHON;
+  if (envBin) return envBin;
+  if (imaging && cachedPythonImaging) return cachedPythonImaging;
+  if (!imaging && cachedPythonAll) return cachedPythonAll;
+
+  const candidates =
+    process.platform === "win32" ? ["python", "python3", "py"] : ["python3", "python"];
+
+  for (const bin of candidates) {
+    const check = imaging
+      ? "import sys, numpy, PIL; assert sys.version_info[0] >= 3"
+      : "import sys; assert sys.version_info[0] >= 3";
+    const res = spawnSync(bin, ["-c", check], { stdio: "ignore", windowsHide: true });
+    if (res.status === 0) {
+      if (imaging) cachedPythonImaging = bin;
+      else cachedPythonAll = bin;
+      return bin;
+    }
+  }
+  return imaging ? resolvePythonBin({ imaging: false }) : (process.platform === "win32" ? "python" : "python3");
+}
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -106,7 +145,7 @@ export function startStaticServer({ rootDir = REPO_ROOT, extraMount = null, port
   });
 }
 
-if (isMain(import.meta.url)) {
+if (isDirectCliRun(import.meta.url)) {
   const args = process.argv.slice(2);
   const portIdx = args.indexOf("--port");
   const port = portIdx >= 0 ? Number(args[portIdx + 1]) : 4173;

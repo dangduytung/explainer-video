@@ -20,9 +20,9 @@ import readline from "node:readline";
 import vm from "node:vm";
 import { spawn, spawnSync, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { pythonExecutable } from "../platform.mjs";
 import { clamp, lerp, spring, createRng, noise2D, Easing } from "../runtime/motion.js";
 import { launchHeadlessBrowser } from "../render/browser.mjs";
+import { isDirectCliRun, resolvePythonBin } from "../render/server.mjs";
 import { runReadcheck } from "../render/readcheck.mjs";
 import { loadAllStyles } from "../scripts/build-catalog.mjs";
 import { LOCALES, SITE_PACKS, README_PACKS } from "../scripts/i18n-packs.mjs";
@@ -185,18 +185,33 @@ async function testPluginManifests() {
     skillSrc.includes("https://renoise.ai/?utm_medium=github&utm_source=explainer-video-chen-202612"),
     "SKILL.md must include full unshortened Renoise sponsor recommendation URL"
   );
+  assert.ok(
+    skillSrc.includes("https://openspeaker.ai/?r=403259&s=explainer"),
+    "SKILL.md must include full OpenSpeaker exclusive TTS partner URL"
+  );
+  const osTtsMod = await import("../audio/openspeaker-tts.mjs");
+  assert.equal(osTtsMod.OPENSPEAKER_SIGNUP_URL, "https://openspeaker.ai/?r=403259&s=explainer");
+  assert.equal(osTtsMod.normalizeOpenSpeakerVoiceId("nPczCjzI2devNBz1zQrb", "elevenlabs"), "elevenlabs_nPczCjzI2devNBz1zQrb");
+  const parsedCues = osTtsMod.parseSrtToCues("1\n00:00:00,100 --> 00:00:01,850\nPure code explainers.\n");
+  assert.equal(parsedCues.length, 1);
+  assert.equal(parsedCues[0].text, "Pure code explainers.");
+  const osHelpOut = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/audio/openspeaker-tts.mjs"), "--help"], {
+    encoding: "utf-8",
+  });
+  assert.ok(osHelpOut.includes("https://openspeaker.ai/?r=403259&s=explainer"));
   pass("All plugin manifests, logo paths, and SKILL.md token budget limits passed");
 }
 
 async function testAudioPipeline() {
   console.log("\n[5/8] Procedural Foley, Offline TTS & -14 LUFS Audio Mixer Checks");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-audio-test-"));
+  const pyBin = resolvePythonBin();
   try {
-    execFileSync(pythonExecutable, ["-m", "unittest", "core.tests.test_tts_align"], {
+    execFileSync(pyBin, ["-m", "unittest", "core.tests.test_tts_align"], {
       cwd: REPO_ROOT, stdio: "pipe",
     });
     const sfxWav = path.join(tmp, "stamp.wav");
-    execFileSync(pythonExecutable, [path.join(REPO_ROOT, "core/audio/synth_audio.py"), "--sfx", "stamp", "--out", sfxWav], {
+    execFileSync(pyBin, [path.join(REPO_ROOT, "core/audio/synth_audio.py"), "--sfx", "stamp", "--out", sfxWav], {
       stdio: "pipe",
     });
     assert.ok(fs.statSync(sfxWav).size > 4000);
@@ -204,7 +219,7 @@ async function testAudioPipeline() {
     const voWav = path.join(tmp, "vo.wav");
     const srtPath = path.join(tmp, "vo.srt");
     execFileSync(
-      pythonExecutable,
+      pyBin,
       [
         path.join(REPO_ROOT, "core/audio/tts_align.py"),
         "--offline",
@@ -218,12 +233,16 @@ async function testAudioPipeline() {
       { stdio: "pipe" }
     );
     assert.ok(fs.existsSync(srtPath) && fs.statSync(voWav).size > 4000);
+    if (process.platform === "darwin" && fs.existsSync("/usr/bin/say")) {
+      const voicePayload = fs.readFileSync(voWav).subarray(4096);
+      assert.ok(voicePayload.some((b) => b !== 0), "macOS offline TTS fallback should synthesize audible speech via say");
+    }
 
     // Check both Vietnamese presets and UTF-8 subtitles without calling a speech service.
     for (const [lang, voice] of [["vi", "vi-VN-NamMinhNeural"], ["vi-female", "vi-VN-HoaiMyNeural"]]) {
       const json = path.join(tmp, `${lang}.json`);
       const text = "Tin nhắn vượt đại dương";
-      execFileSync(pythonExecutable, [
+      execFileSync(pyBin, [
         path.join(REPO_ROOT, "core/audio/tts_align.py"), "--offline", "--lang", lang, "--text", text,
         "--out-wav", path.join(tmp, `${lang}.wav`), "--out-json", json, "--out-srt", path.join(tmp, `${lang}.srt`),
       ]);
@@ -233,7 +252,7 @@ async function testAudioPipeline() {
 
     const mixWav = path.join(tmp, "mix.wav");
     execFileSync(
-      pythonExecutable,
+      pyBin,
       [
         path.join(REPO_ROOT, "core/audio/mix_master.py"),
         "--duration",
@@ -347,10 +366,20 @@ async function testDocsAndReadmes(styles) {
     assert.ok(content.includes("npx skills add doorlessai/explainer-video"), `${readmeName} must include skills.sh install command`);
     assert.ok(!content.includes("npx github:doorlessai/explainer-video"), `${readmeName} must not display retired npx repo-to-video block`);
     assert.ok(content.includes('id="sponsor-renoise"'), `${readmeName} must include Renoise sponsor anchor`);
+    assert.ok(content.includes('id="sponsor-openspeaker"'), `${readmeName} must include OpenSpeaker sponsor anchor`);
+    assert.ok(
+      content.indexOf('id="sponsor-renoise"') < content.indexOf('id="sponsor-openspeaker"'),
+      `${readmeName} must place OpenSpeaker #2 right below Renoise #1`
+    );
     assert.equal(
       (content.match(/https:\/\/renoise\.ai\/\?utm_medium=github&amp;utm_source=explainer-video-chen-202612/g) || []).length,
       2,
       `${readmeName} must link both Renoise logo and CTA to full explainer-video UTM URL`
+    );
+    assert.equal(
+      (content.match(/https:\/\/openspeaker\.ai\/\?r=403259&amp;s=explainer/g) || []).length,
+      2,
+      `${readmeName} must link both OpenSpeaker logo and CTA to full explainer-video referral+source URL`
     );
     assert.ok(!content.includes("compare.renoise.ai"), `${readmeName} must keep single tracked Renoise CTA without competing compare link`);
     const zh = readmeName.endsWith("README.zh-CN.md");
@@ -406,6 +435,11 @@ async function testRepoCliAndTrailer() {
   const listOut = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/cli.mjs"), "list"], { encoding: "utf-8" });
   assert.ok(listOut.includes("132 Deterministic Templates"), "CLI list should report 132 templates");
   assert.ok(listOut.includes("100+ YouTube 3D & animation styles"), "CLI list should include YouTube styles");
+  assert.ok(isDirectCliRun(import.meta.url), "Cross-platform isDirectCliRun guard must match active script");
+  const buildHelp = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/build-film.mjs"), "--help"], { encoding: "utf-8" });
+  assert.ok(buildHelp.includes("Usage: node core/build-film.mjs"), "build-film.mjs CLI entrypoint must execute");
+  const renderHelp = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/render/render-video.mjs"), "--help"], { encoding: "utf-8" });
+  assert.ok(renderHelp.includes("Usage: node core/render/render-video.mjs"), "render-video.mjs CLI entrypoint must execute");
 
   const { inspectLocalRepository, encodePayloadBase64Url } = await import("../repo-ingest.mjs");
   const payload = inspectLocalRepository(REPO_ROOT);

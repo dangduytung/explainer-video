@@ -793,52 +793,62 @@ for (const [loc, over] of Object.entries(EXTRA_README_LOCALES)) {
 }
 
 const RENOISE_EXPLAINER_URL_HTML = "https://renoise.ai/?utm_medium=github&amp;utm_source=explainer-video-chen-202612";
+const OPENSPEAKER_EXPLAINER_URL_HTML = "https://openspeaker.ai/?r=403259&amp;s=explainer";
 
 const SPONSOR_PACKS = {
   en: {
     sponsorHeading: "Sponsors",
     sponsorSupportCta: "Support this project ↗",
     sponsorRenoiseHtml: `<p>Realistic footage, AI presenters or product ads? Drop in a reference or idea: top AI video models, one subscription, consistent characters.</p><p>Cutting Room auto-edits captions and sound in minutes on Web, mobile, or Claude Code / Codex via MCP — with 1080p video from $0.033/s.</p><p>🔥 <strong>Advanced annual 79% off for a limited time — under $1.40/day, unlimited popular models for new members.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Unlock Unlimited + 79% Off&nbsp;→</a></p>`,
+    sponsorOpenSpeakerHtml: `<p>OpenSpeaker is an affordable multi-provider AI voiceover &amp; audio API built for creators and AI agents — access ElevenLabs, MiniMax, Fish Audio, Vbee, and Edge voices through one unified API or MCP server (Claude Code / Codex / Cursor), with built-in SRT transcript alignment.</p><p>Pay as you go with no monthly subscription required — <strong>starting at $5 for 1,000,000 credits</strong>. <a href="${OPENSPEAKER_EXPLAINER_URL_HTML}">Get Started with OpenSpeaker&nbsp;→</a></p>`,
   },
   "zh-CN": {
     sponsorHeading: "项目赞助",
     sponsorSupportCta: "支持本项目 ↗",
     sponsorRenoiseHtml: `<p>想要真人实拍感画面、数字人口播或带货短片？把参考视频或需求丢给 Renoise AI，一个订阅调遍全球顶流视频大模型，超长单镜一次生成，角色全程一致。</p><p>Cutting Room 自动剪气口、配字幕音效，几小时的活几分钟搞定；网页、App 及 Claude Code、Codex（MCP）都能直接做，1080p 视频低至 ¥0.22/秒。</p><p>🔥 <strong>Advanced 年付首年限时 2.1 折，每天不到 ¥10，新会员热门模型不限量生成。</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">解锁无限生成 + 2.1 折&nbsp;→</a></p>`,
+    sponsorOpenSpeakerHtml: `<p>OpenSpeaker 是专为创作者与 AI Agent 打造的高性价比多引擎配音与音频平台——通过一套统一 API 或 MCP 服务（支持 Claude Code / Codex / Cursor），即可调用 ElevenLabs、MiniMax、Fish Audio、Vbee 与 Edge 音色库，并原生输出对齐好的 SRT 字幕。</p><p>按量付费、无需绑定月费订阅，<strong>低至 $5 起享 1,000,000 积分</strong>。<a href="${OPENSPEAKER_EXPLAINER_URL_HTML}">立即体验 OpenSpeaker&nbsp;→</a></p>`,
   },
   ja: {
     sponsorHeading: "スポンサー",
     sponsorSupportCta: "このプロジェクトを支援する ↗",
     sponsorRenoiseHtml: `<p>実写風映像、AIプレゼンター、商品広告が必要ですか？参考動画やアイデアを Renoise AI に入れるだけで、世界の主要動画AIモデルを1つの契約で利用でき、長尺ワンカットも一貫したキャラクターで生成できます。</p><p>Cutting Room が無音カット・字幕・効果音を数分で自動編集。Web・アプリ・Claude Code / Codex（MCP）に対応し、1080p 動画は秒単価 $0.033〜。</p><p>🔥 <strong>Advanced 年間プランが期間限定 79% OFF — 1日 $1.40 未満、新規会員は人気モデルが無制限生成。</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">無制限生成 + 79% OFF を解除&nbsp;→</a></p>`,
+    sponsorOpenSpeakerHtml: `<p>OpenSpeaker はクリエイターや AI エージェント向けの高コスパなマルチプロバイダー AI 音声・オーディオ API です。単一の統合 API または MCP サーバー（Claude Code / Codex / Cursor 対応）から ElevenLabs、MiniMax、Fish Audio、Vbee、Edge の音声ライブラリを利用でき、SRT 字幕のタイムスタンプ同期も標準搭載しています。</p><p>月額サブスク不要の従量課金制で、<strong>$5 で 1,000,000 クレジットから利用可能</strong>。<a href="${OPENSPEAKER_EXPLAINER_URL_HTML}">OpenSpeaker を始める&nbsp;→</a></p>`,
   },
   ko: {
     sponsorHeading: "스폰서",
     sponsorSupportCta: "이 프로젝트 후원하기 ↗",
     sponsorRenoiseHtml: `<p>실사 영상, AI 아바타 토킹 영상이나 제품 광고가 필요하신가요? 참고 영상이나 아이디어를 Renoise AI에 넣으면 하나의 구독으로 글로벌 최상위 AI 영상 모델을 호출하고, 롱테이크 원샷과 일관된 캐릭터를 생성합니다.</p><p>Cutting Room이 호흡 컷 편집, 자막과 효과음을 몇 분 만에 자동 완성합니다. 웹·모바일 및 Claude Code / Codex(MCP)를 지원하며 1080p 영상은 초당 $0.033부터 시작합니다.</p><p>🔥 <strong>Advanced 연간 플랜 기간 한정 79% 할인 — 하루 $1.40 미만, 신규 회원 인기 모델 무제한 생성.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">무제한 생성 + 79% 할인 받기&nbsp;→</a></p>`,
+    sponsorOpenSpeakerHtml: `<p>OpenSpeaker는 크리에이터와 AI 에이전트를 위한 합리적인 멀티 프로바이더 AI 보이스오버·오디오 API입니다. 단일 통합 API 또는 MCP 서버(Claude Code / Codex / Cursor 지원)로 ElevenLabs, MiniMax, Fish Audio, Vbee, Edge 음성을 호출하고 타임스탬프가 정렬된 SRT 자막을 기본 출력합니다.</p><p>월 구독 없이 쓴 만큼만 내는 종량제로, <strong>$5에 1,000,000 크레딧부터 시작</strong>할 수 있습니다. <a href="${OPENSPEAKER_EXPLAINER_URL_HTML}">OpenSpeaker 시작하기&nbsp;→</a></p>`,
   },
   fr: {
     sponsorHeading: "Sponsors",
     sponsorSupportCta: "Soutenir ce projet ↗",
     sponsorRenoiseHtml: `<p>Plans réalistes, présentateurs IA ou pubs produit ? Déposez une référence ou une idée dans Renoise AI : les meilleurs modèles vidéo IA dans un seul abonnement, avec des personnages cohérents.</p><p>Cutting Room monte automatiquement les sous-titres et le son en quelques minutes sur le web, mobile ou Claude Code / Codex via MCP — vidéo 1080p dès 0,033 $/s.</p><p>🔥 <strong>Forfait annuel Advanced à -79 % pour une durée limitée — moins de 1,40 $/jour, modèles populaires en illimité pour les nouveaux membres.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Débloquer l’illimité + -79 %&nbsp;→</a></p>`,
+    sponsorOpenSpeakerHtml: `<p>OpenSpeaker est une API voix off et audio IA multi-fournisseurs abordable conçue pour les créateurs et les agents IA — accédez aux voix ElevenLabs, MiniMax, Fish Audio, Vbee et Edge via une API unifiée ou un serveur MCP (Claude Code / Codex / Cursor), avec alignement SRT intégré.</p><p>Paiement à l’usage sans abonnement mensuel — <strong>à partir de 5 $ pour 1,000,000 de crédits</strong>. <a href="${OPENSPEAKER_EXPLAINER_URL_HTML}">Découvrir OpenSpeaker&nbsp;→</a></p>`,
   },
   "pt-BR": {
     sponsorHeading: "Patrocinadores",
     sponsorSupportCta: "Apoie este projeto ↗",
     sponsorRenoiseHtml: `<p>Cenas realistas, apresentadores de IA ou anúncios de produtos? Envie uma referência ou ideia ao Renoise AI: os melhores modelos de vídeo IA em uma única assinatura, com personagens consistentes.</p><p>O Cutting Room edita legendas e som automaticamente em minutos na web, no celular ou no Claude Code / Codex via MCP — vídeo 1080p a partir de US$ 0,033/s.</p><p>🔥 <strong>Plano anual Advanced com 79% OFF por tempo limitado — menos de US$ 1,40/dia e modelos populares ilimitados para novos membros.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Liberar Ilimitado + 79% OFF&nbsp;→</a></p>`,
+    sponsorOpenSpeakerHtml: `<p>OpenSpeaker é uma API acessível de locução e áudio com IA multiproveedora feita para criadores e agentes de IA — acesse vozes da ElevenLabs, MiniMax, Fish Audio, Vbee e Edge por uma única API ou servidor MCP (Claude Code / Codex / Cursor), com alinhamento de legendas SRT integrado.</p><p>Pague conforme o uso, sem assinatura mensal — <strong>a partir de $5 para 1,000,000 de créditos</strong>. <a href="${OPENSPEAKER_EXPLAINER_URL_HTML}">Começar com OpenSpeaker&nbsp;→</a></p>`,
   },
   tr: {
     sponsorHeading: "Sponsorlar",
     sponsorSupportCta: "Bu projeyi destekleyin ↗",
     sponsorRenoiseHtml: `<p>Gerçekçi görüntüler, yapay zekâ sunucular veya ürün reklamları mı lazım? Bir referans ya da fikir bırakın: en iyi yapay zekâ video modelleri tek abonelikte, tutarlı karakterlerle Renoise AI’da.</p><p>Cutting Room altyazı ve sesi web, mobil veya MCP ile Claude Code / Codex üzerinde dakikalar içinde otomatik kurgular — 1080p video saniyesi 0,033 $’dan başlar.</p><p>🔥 <strong>Advanced yıllık planda sınırlı süre %79 indirim — günde 1,40 $’ın altında, yeni üyelere popüler modellerde sınırsız üretim.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Sınırsız Üretim + %79 İndirimi Aç&nbsp;→</a></p>`,
+    sponsorOpenSpeakerHtml: `<p>OpenSpeaker, içerik üreticileri ve yapay zekâ ajanları için geliştirilmiş uygun maliyetli çok sağlayıcılı bir yapay zekâ seslendirme ve ses API’sidir — tek bir birleşik API veya MCP sunucusu (Claude Code / Codex / Cursor) üzerinden ElevenLabs, MiniMax, Fish Audio, Vbee ve Edge seslerine yerleşik SRT altyazı hizalamasıyla erişin.</p><p>Aylık abonelik olmadan kullandıkça ödeyin — <strong>1,000,000 kredi için $5’dan başlayan fiyatlarla</strong>. <a href="${OPENSPEAKER_EXPLAINER_URL_HTML}">OpenSpeaker ile Başlayın&nbsp;→</a></p>`,
   },
   id: {
     sponsorHeading: "Sponsor",
     sponsorSupportCta: "Dukung proyek ini ↗",
     sponsorRenoiseHtml: `<p>Rekaman realistis, presenter AI, atau iklan produk? Masukkan referensi atau ide ke Renoise AI: model video AI papan atas dalam satu langganan dengan karakter yang konsisten.</p><p>Cutting Room mengedit takarir dan suara secara otomatis dalam hitungan menit di Web, seluler, atau Claude Code / Codex via MCP — video 1080p mulai $0,033/detik.</p><p>🔥 <strong>Paket tahunan Advanced diskon 79% untuk waktu terbatas — di bawah $1,40/hari, model populer tanpa batas untuk anggota baru.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Buka Unlimited + Diskon 79%&nbsp;→</a></p>`,
+    sponsorOpenSpeakerHtml: `<p>OpenSpeaker adalah API sulih suara &amp; audio AI multipenyedia yang terjangkau untuk kreator dan agen AI — akses suara ElevenLabs, MiniMax, Fish Audio, Vbee, dan Edge melalui satu API terpadu atau server MCP (Claude Code / Codex / Cursor), lengkap dengan penyelarasan takarir SRT bawaan.</p><p>Bayar sesuai pemakaian tanpa langganan bulanan — <strong>mulai dari $5 untuk 1,000,000 kredit</strong>. <a href="${OPENSPEAKER_EXPLAINER_URL_HTML}">Mulai dengan OpenSpeaker&nbsp;→</a></p>`,
   },
   es: {
     sponsorHeading: "Patrocinadores",
     sponsorSupportCta: "Apoya este proyecto ↗",
     sponsorRenoiseHtml: `<p>¿Metraje realista, presentadores con IA o anuncios de producto? Sube una referencia o idea a Renoise AI: los mejores modelos de video con IA en una sola suscripción y personajes consistentes.</p><p>Cutting Room edita subtítulos y sonido automáticamente en minutos en web, móvil o Claude Code / Codex vía MCP — video 1080p desde $0.033/s.</p><p>🔥 <strong>Plan anual Advanced con 79% de descuento por tiempo limitado — menos de $1.40/día y modelos populares ilimitados para nuevos miembros.</strong> <a href="${RENOISE_EXPLAINER_URL_HTML}">Desbloquear Ilimitado + 79% DTO&nbsp;→</a></p>`,
+    sponsorOpenSpeakerHtml: `<p>OpenSpeaker es una API asequible de locución y audio con IA multiproveedor creada para creadores y agentes de IA — accede a voces de ElevenLabs, MiniMax, Fish Audio, Vbee y Edge mediante una API unificada o servidor MCP (Claude Code / Codex / Cursor), con alineación de subtítulos SRT integrada.</p><p>Pago por uso sin suscripción mensual — <strong>desde $5 por 1,000,000 de créditos</strong>. <a href="${OPENSPEAKER_EXPLAINER_URL_HTML}">Empezar con OpenSpeaker&nbsp;→</a></p>`,
   },
 };
 

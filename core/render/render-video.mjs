@@ -8,8 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
-import { isMain, pythonExecutable } from "../platform.mjs";
-import { startStaticServer, REPO_ROOT } from "./server.mjs";
+import { startStaticServer, REPO_ROOT, isDirectCliRun, resolvePythonBin } from "./server.mjs";
 import { launchHeadlessBrowser, resolveTargetUrl, SCENE_TIMEOUT_MS } from "./browser.mjs";
 
 export async function renderExplainer({
@@ -216,7 +215,7 @@ if tw > 0 and im.width != tw:
     im = im.resize((tw, th), Image.Resampling.LANCZOS)
 im.save(sys.argv[2], format="WEBP", quality=88, method=4)
 `;
-  execFileSync(pythonExecutable, ["-c", py, inPng, outWebp, String(targetWidth)]);
+  execFileSync(resolvePythonBin({ imaging: true }), ["-c", py, inPng, outWebp, String(targetWidth)]);
 }
 
 function assembleAnimatedWebp(framesDir, outWebp, fps, targetWidth) {
@@ -244,11 +243,11 @@ frames[0].save(
     method=3,
 )
 `;
-  execFileSync(pythonExecutable, ["-c", py, framesDir, outWebp, String(fps), String(targetWidth)]);
+  execFileSync(resolvePythonBin({ imaging: true }), ["-c", py, framesDir, outWebp, String(fps), String(targetWidth)]);
 }
 
 // CLI entrypoint
-if (isMain(import.meta.url)) {
+if (isDirectCliRun(import.meta.url)) {
   const args = process.argv.slice(2);
   if (!args.length || args.includes("--help") || args.includes("-h")) {
     console.log(`Usage: node core/render/render-video.mjs <style-or-html> [options]

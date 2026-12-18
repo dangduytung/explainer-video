@@ -11,8 +11,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { isMain, pythonExecutable } from "../platform.mjs";
-import { startStaticServer, REPO_ROOT } from "./server.mjs";
+import { startStaticServer, REPO_ROOT, isDirectCliRun, resolvePythonBin } from "./server.mjs";
 import { launchHeadlessBrowser, resolveTargetUrl, SCENE_TIMEOUT_MS } from "./browser.mjs";
 
 function overlapMetrics(a, b) {
@@ -152,11 +151,11 @@ stds = [float(a.std()) for a in arrs]
 diffs = [float(np.abs(arrs[i+1] - arrs[i]).mean()) for i in range(len(arrs)-1)] if len(arrs) > 1 else [10.0]
 print(json.dumps({"minStd": min(stds) if stds else 0.0, "maxDiff": max(diffs) if diffs else 0.0}))
 `;
-  const out = execFileSync(pythonExecutable, ["-c", py, ...paths], { encoding: "utf-8" });
+  const out = execFileSync(resolvePythonBin({ imaging: true }), ["-c", py, ...paths], { encoding: "utf-8" });
   return JSON.parse(out.trim());
 }
 
-if (isMain(import.meta.url)) {
+if (isDirectCliRun(import.meta.url)) {
   const args = process.argv.slice(2);
   if (!args.length) {
     console.error("Usage: node core/render/readcheck.mjs <style-or-html> [--aspect 16:9|9:16|both]");

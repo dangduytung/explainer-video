@@ -119,7 +119,7 @@ def fallback_offline_tts(text: str, out_wav: str, lang: str) -> tuple:
     """Offline fallback using macOS `say` if available, else clean silence paced at natural WPM."""
     os.makedirs(os.path.dirname(os.path.abspath(out_wav)), exist_ok=True)
 
-    if platform.system() == "darwin" and shutil.which("say"):
+    if platform.system().lower() == "darwin" and shutil.which("say"):
         with tempfile.NamedTemporaryFile(suffix=".aiff", delete=False) as tf:
             tmp_aiff = tf.name
         try:
